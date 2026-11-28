@@ -54,14 +54,7 @@ python3 scripts/gba_memory.py --suite scenarios \
 (cd crates/pokered-gba && ./build.sh)
 ```
 
-Evidence and exact workload limitations are recorded in
-[`audits/2026-09-27-gba-global`](audits/2026-09-27-gba-global).
-The hosted first-clear chain passes m01–m08 but stops at the existing m09
-Route 2 navigation failure, reproduced on unchanged `5162065` as well.
 The seeded GBA ending scenario does not certify a full story playthrough.
-
-PR preparation also corrected two integration tests to borrow owned dialogue
-lines; the complete core suite now passes (2903 tests, one ignored doctest).
 
 The following Route 22-only measurements predate the expanded fixes above.
 
@@ -109,11 +102,6 @@ Validation with the pinned nightly and mGBA/libmgba 0.10.5:
   gate. Battle-entry average draw: 2,441 → **2,531 ticks** (+3.7%), max:
   9,667 → **9,654**. Trainer-entry average: 1,755 → **1,609** (−8.3%),
   max unchanged at **10,544**. The performance baseline was not relaxed.
-- The broader `cargo test -p pokered-core route22` command encounters a
-  then-existing compile error in `tests/viridian_mart_shop.rs` (moving the
-  owned `Box<str>` dialogue lines out of a borrowed page). The scoped
-  `cargo test -p pokered-core --lib route22` command passes. This integration
-  compile error was subsequently fixed during PR preparation (see above).
 
 The CI workflow now builds a separate `repro-route22` ROM and runs
 `scripts/gba_memory.py`: every expected encounter and final save must finish,
@@ -133,8 +121,6 @@ python3 scripts/gba_memory.py \
 (cd crates/pokered-gba && ./build.sh)
 ```
 
-Filtered emulator logs and timer results are in
-[`audits/2026-09-27-gba-route22`](audits/2026-09-27-gba-route22).
 The regression screenshots below are taken at emulator frame 10,000: before
 is frozen on the pre-battle dialogue; after continues the early Blue battle.
 The before ROM is the working branch's pre-fix `5162065` plus the initial
@@ -147,13 +133,18 @@ pixel-parity tests establish unchanged transition rendering.
 
 ## Historical lab-only audit (2026-09-25)
 
+The allocation sites, line numbers and accepted risks in this section predate
+the 2026-09-27 fixes above (compact 5,760 B transition snapshot, borrowed
+move-animation sheets, a single 224-byte raster row, ROM-resident slot-machine
+tiles, borrowed cached tiles for evolution/trade/Hall of Fame pictures).
+
 Hardware reality check: an allocation failure on GBA is Rust's alloc-error
 panic, which prints only to the mGBA debug channel — on a real cartridge it
 is an invisible halt. Every allocation whose size can exceed the largest
 free block at its moment is therefore a latent freeze. This audit covers the
 whole bare-metal build (`target_os = "none"`).
 
-## Measured heap profile
+### Measured heap profile
 
 Probed every frame with a fallible `try_reserve_exact` bisection
 (`pokered_app::game::largest_free_block`, gated by `repro-markers`), running
@@ -174,7 +165,7 @@ a free list with a forward-only bump pointer, so freed blocks do not restore
 the "fresh" ceiling — the boot-time allocation order permanently shapes the
 largest chunk.
 
-## Fixed in this audit
+### Fixed in this audit
 
 1. **Dialogue text leaked permanently** (`DialoguePage { line1: &'static str }`
    was `Box::leak`'d at every construction: signs, item messages, NPC
@@ -193,7 +184,7 @@ largest chunk.
    (`export_sram_bank_into`) instead of one 32 KiB allocation; saving in
    Oak's Lab used to fail exactly here.
 
-## Accepted risks (documented, not changed)
+### Accepted risks (documented, not changed)
 
 - **Battle-transition snapshot** (superseded by the 2026-09-27 compact snapshot fix; formerly 23,040 B `FrameBuffer`, the largest
   allocation in the battle window): requires the transition frame to have
@@ -204,34 +195,39 @@ largest chunk.
 - **Boot SRAM image read** (32,768 B one-shot): boot has the emptiest heap;
   safe today. If the boot retained set grows, stream this too.
 - **Per-frame churn, all freed within the frame**: move-animation tileset
-  clones (2 × 5,120 B/frame while move objects are active,
-  `render/battle.rs:4815-4819`), the horizontal-raster buffer (≤10,752 B,
-  `battle.rs:3218`), Hall-of-Fame per-frame scaled tiles (3,136 B,
-  `hof_ceremony.rs:299`), title/intro/Pokédex asset clones. Churn fragments
-  the free list over time; none of it moves the per-phase floor today.
+  clones (2 × 5,120 B/frame while move objects are active; superseded by the
+  2026-09-27 borrowed sheets), the horizontal-raster buffer (≤10,752 B;
+  superseded by the single 224-byte raster row), Hall-of-Fame per-frame
+  scaled tiles (3,136 B), title/intro/Pokédex asset clones. Churn fragments
+  the free list over time; none of it moved the per-phase floor at the time.
 - **Map-transition cluster** (~6-15 KiB: MapJson materialization,
   script_config parse, script registry rebuild): runs with ≥30 KiB free;
   fine, but adjacent to the lab peak.
-- **Game Corner slots sheets**: one-time 4.6 KiB retained when slots are
-  first opened (`render/slots.rs`); acceptable.
+- **Game Corner slots sheets** (superseded by the 2026-09-27 ROM-resident
+  slot tiles): one-time 4.6 KiB retained when slots were first opened.
 
-## Re-measuring
+### Re-measuring
 
 Build with `--features repro-rival` (implies `autopilot` + `repro-markers`)
 and run in mGBA; the log emits `repro: heap low <bytes>B at frame <n>` for
 every new low-watermark and prints the free block on every screen
-transition (`mk: transition to <screen> free=<bytes>B`). A future CI check
-could assert the low watermark stays above a floor.
+transition (`mk: transition to <screen> free=<bytes>B`). CI now enforces a
+floor through the `repro-route22` and `memory-scenarios` gates above
+(`scripts/gba_memory.py`, 4 KiB sampled heap/stack margins).
 
-## Static sweep — top allocation sites (any phase)
+### Static sweep — top allocation sites (any phase, as of 2026-09-25)
+
+Rows marked *superseded* were removed by the 2026-09-27 fixes at the top of
+this document; the remaining rows are the original sweep and have not been
+re-measured since.
 
 | bytes | site | when |
 |---|---|---|
 | 32,768 | `game.rs` SRAM read image | boot (freed) |
-| 23,040 | `game.rs:7315` transition snapshot `FrameBuffer` | battle entry (retained through the transition) |
-| 16,384 | `battle.rs` `TileSet::blank(256)` | non-GBA-only path today |
-| 10,752 | `battle.rs:3218` raster `Vec<Rgba>` | battle, per frame |
-| 10,240 | `battle.rs:4815-4819` move-anim clones | battle, per frame |
-| 9,408 | `intro.rs:78` gengar tile decode | intro |
-| 7,168 | `title.rs:49` logo clone | title |
-| 4,608 | `render/slots.rs` slots sheets | first slots visit (retained) |
+| 23,040 | transition snapshot `FrameBuffer` | *superseded* by the 5,760 B packed snapshot |
+| 16,384 | `render/battle.rs` `TileSet::blank(256)` | non-GBA-only path |
+| 10,752 | `render/battle.rs` raster `Vec<Rgba>` | *superseded* by one 224-byte raster row |
+| 10,240 | `render/battle.rs` move-anim clones | *superseded* by borrowed animation sheets |
+| 9,408 | `intro.rs` gengar tile decode | intro |
+| 7,168 | `title.rs` logo clone | title |
+| 4,608 | `render/slots.rs` slots sheets | *superseded* by ROM-resident slot tiles |

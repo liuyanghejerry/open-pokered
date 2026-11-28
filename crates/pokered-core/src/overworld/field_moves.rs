@@ -676,8 +676,7 @@ impl<G: GameData<Tileset = TilesetId>> OverworldScreen<G> {
                 // VictoryRoad boulder-on-switch detection (CheckBoulderCoords +
                 // SetEvent in VictoryRoad1F/2F/3F DefaultScript): a boulder
                 // pushed onto the floor switch sets the floor's ON_SWITCH event
-                // and opens the path block (ReplaceTileBlock) — the audit's
-                // talk/step approximations bypassed this check.
+                // and opens the path block (ReplaceTileBlock).
                 if let Some((flag_name, block_x, block_y, open_block)) =
                     victory_road_switch_for(self.state.current_map, x, y)
                 {

@@ -4,7 +4,8 @@
 //! facing, party, bag, badges — progress flags ride along via
 //! `get_flags`), 2 = + dialogue/battle detail, 3 = + nearby entities
 //! (the full symbolic observation), 4 = + allowance for global world
-//! data (flag only; the world model arrives in M3).
+//! data (flag only; snapshots attach no world-data sections — the M3 world
+//! graph is served separately by the `get_world_graph` debug command).
 
 use serde::{Deserialize, Serialize};
 
@@ -20,8 +21,8 @@ pub enum ObservationLevel {
     Interaction,
     /// 3 — + nearby entities (full symbolic observation; the default).
     FullSymbolic,
-    /// 4 — + global world data allowance (`allow_world_data` flag only
-    /// until the world model lands in M3).
+    /// 4 — + global world data allowance (`allow_world_data` flag only;
+    /// the world graph is queried via `get_world_graph`).
     WorldModel,
 }
 
@@ -63,8 +64,9 @@ pub struct ObservationProfile {
     pub include_dialogue: bool,
     pub include_battle: bool,
     pub include_nearby: bool,
-    /// Level-4 allowance for attaching global world data once M3 exists;
-    /// v1 snapshots carry no world-data sections either way.
+    /// Level-4 allowance for attaching global world data; v1 snapshots
+    /// carry no world-data sections either way (the world graph is served
+    /// by `get_world_graph`).
     pub allow_world_data: bool,
     /// Radius (step units) for the nearby-entities section.
     pub nearby_radius: i32,

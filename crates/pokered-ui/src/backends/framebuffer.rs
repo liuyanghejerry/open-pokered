@@ -42,7 +42,7 @@ impl<'fb> Painter for FrameBufferPainter<'fb> {
     fn draw_text_box(&mut self, rect: TileRect, color: EngineRgba) {
         // `rect.tw`/`rect.th` are TOTAL tile dimensions including borders, matching
         // the canonical `pokered_renderer::textbox::TextBoxFrame::draw_frame` semantics
-        // and the convention used by all `ui_layouts/*.json` files. A box at
+        // and the convention used by all `ui_layouts/v1/*.json` files. A box at
         // `tx=8, ty=12, tw=12, th=6` therefore occupies tile columns 8..=19 and
         // rows 12..=17 (the full screen is 20×18 tiles).
         //

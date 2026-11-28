@@ -207,7 +207,7 @@ offered rather than in what the model chose:
 2. **The candidate filter was adjacency.** `interactable` means
    `distance <= 2` step units (`nearby.rs`), so filtering on it hid every
    trainer across a room. `agent_interact_with` navigates to an id
-   (`agent_nav.rs:522`), so distance was never a reason to withhold one.
+   (`agent_nav.rs`), so distance was never a reason to withhold one.
    This is what made a gym leader stop being a candidate at all.
 3. **A gym leader had no name to match.** PewterGym's entry is
    `{"spriteName": "SuperNerd", "trainerClass": "Brock"}` — Gen 1 reuses
@@ -379,34 +379,13 @@ mechanism works; the budget does not cover all eleven objectives.
 budget, and `get-pokedex` is `oracle: false` — the hand-written reference
 declines it too.
 
-`beat-brock` reaches the gym, correctly targets `npc:0` (now labelled
-`Brock`), and gets wedged. Instrumented, the sequence is:
-
-1. `interact_with:npc:0` from the entrance works — it walks from (4,13)
-   to (4,6), where the junior trainer intercepts it
-   (`navigation.result: entered_dialogue`). That is correct game
-   behaviour: the trainer blocks the corridor to Brock.
-2. From then on the player **never moves again**. Every action reports
-   `before == after` with `invalid: false`, so each one is retired and the
-   agent oscillates between the gym and the city until its budget runs
-   out. All five gym actions end up retired.
-3. The game state at that moment looks clean — `screen: overworld`,
-   `script_running: false`, `script_awaiting_battle: false`,
-   `dialogue_state: null`, `player_movement_state: "Idle"`.
-4. `interact_with` on any *distant* target then returns
-   `result: "dialogue"` with `frames: 0` and no movement. It does not
-   report `blocked`, so the agent cannot tell "the path is shut" from
-   "something happened".
-
-So the remaining gap is narrower than "navigation inside a building", and
-the open question is *why the interaction layer reports `dialogue` with
-zero frames rather than `blocked`* — that single misleading result is what
-makes the wedge invisible to the policy. Two candidates, neither yet
-confirmed: the client's `skip_dialogue` during interception may dismiss
-the trainer's challenge before the battle is scheduled, and
-`agent_nav`'s blocked-path path may be returning the wrong
-`InteractResult`. This needs a look at `agent_nav.rs` with the wedge state
-reproduced under it, not more policy work.
+`beat-brock` used to reach the gym, target `npc:0` (labelled `Brock`), and
+then wedge after the junior trainer's interception: every later action
+reported no movement while the observation looked like idle overworld.
+That was the trainer sight-intro gap described in
+[the gym wedge](#the-gym-wedge-a-mode-that-lied-about-who-had-control)
+above; with `trainer_encounter_pending` classified as `Transition`,
+`beat-brock` passes.
 
 **A caveat on the oracle column.** In a combined `--compare` run the
 oracle scored 7/8, failing `get-starter`; run on its own it scores 8/8,
@@ -439,7 +418,7 @@ These come from the TypeSafe skill and are load-bearing:
 
 ## What this does not do
 
-- **Pixels.** The model reads text and JSON, so the 14 `visual_verify_*.rs`
+- **Pixels.** The model reads text and JSON, so the `visual_verify_*.rs`
   dumps and `visual_oracle.py` still need a human eye. Nothing here changes
   the `AGENTS.md` before/after screenshot rule.
 - **Replace the deterministic oracles.** `verify_*_data.py` byte-exactness,

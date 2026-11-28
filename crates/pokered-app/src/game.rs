@@ -6714,8 +6714,8 @@ impl PokemonGame {
                 needs.push(need);
             }
         }
-        // Execute any flow request (currently the flow's event arms are
-        // bookkeeping-only; the action needs come from modal input).
+        // Execute any flow request (trade events may return
+        // ResumeSelection/LeaveTrade; most needs come from modal input).
         for need in needs {
             self.handle_flow_need(need);
         }

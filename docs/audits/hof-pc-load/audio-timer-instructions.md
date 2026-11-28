@@ -1,10 +1,12 @@
 # Retained Audio1/3 timer instructions
 
-> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见[审计材料约定](../README.md)。
+> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见 [AGENTS.md 验证与证据约定](../../../AGENTS.md#validation-and-evidence)。
 
 
-This is an unused integration component. The Hall of Fame PC picture-loading
-bug remains confirmed **unfixed and unwired**. No actual gameplay, IRQ completion,
+This is an unused integration component; it is not wired into the HoF PC picture
+load, which now ships as a fixed `LEAGUE_HOF_LOAD_FRAMES` whiteout
+([current status](README.md#current-status)).
+No actual gameplay, IRQ completion,
 APU write timestamps, or end-to-end frame parity is established by these tests.
 
 `TimerFrameWork` retains each actual CPU instruction of the Audio1/3 update loop

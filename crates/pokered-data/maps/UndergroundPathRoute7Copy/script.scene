@@ -1,7 +1,8 @@
 // UndergroundPathRoute7Copy — translated from the original disassembly
 // (scripts/UndergroundPathRoute7Copy.asm, text/UndergroundPathRoute7Copy.asm) to
 // the real Game DSL API surface. This is an unused gate-house copy map: the
-// original script only sets wLastMap = ROUTE_7 (warp bookkeeping, no DSL API).
+// original script only sets wLastMap = ROUTE_7 (warp bookkeeping, applied
+// engine-side by map_loading::scripted_last_map).
 // Two stationary NPCs (Girl, MiddleAgedMan) have dialogue-only handlers.
 
 game_scene UndergroundPathRoute7Copy {

@@ -2,7 +2,7 @@
 """Scenario-driven subsystem tests for open-pokered.
 
 Complements the milestone playthrough (playthrough.py) with non-linear
-tests: instead of walking m01→m10, each scenario constructs a minimal
+tests: instead of walking m01→m52, each scenario constructs a minimal
 state through the debug protocol's seeding commands (warp / give_pokemon /
 give_item / start_wild_battle / save) and then drives ONE subsystem with
 real button input, asserting only what is read back over the protocol

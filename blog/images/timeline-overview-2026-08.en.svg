@@ -3,7 +3,7 @@
 
   <!-- ===== Title ===== -->
   <text x="80" y="34" font-size="20" font-weight="700" fill="#0F172A">Pokemon Red Remake · Key-Factor Timeline (2026-03-19 → 08-26)</text>
-  <text x="80" y="53" font-size="11" fill="#64748B">Five months of compounding: in-house toolchain × model evolution × harness evolution — evidence hashes in docs/retrospective-2026-08.md Appendix A</text>
+  <text x="80" y="53" font-size="11" fill="#64748B">Five months of compounding: in-house toolchain × model evolution × harness evolution</text>
 
   <!-- ===== Month gridlines (exact linear map: 8.15 px/day from 03-19) ===== -->
   <g stroke="#E2E8F0" stroke-dasharray="4 3">

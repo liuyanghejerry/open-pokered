@@ -6,8 +6,8 @@
 // best-scored candidate (score = found*100 − errors*10) and never returns empty.
 //
 // The AI call and progress emission are injected as callbacks so the server layer
-// (Phase 4) can wire the Vercel AI SDK + SSE without this module knowing about
-// providers, HTTP, or the filesystem.
+// (generate.ts, server/api/routes/sprites.ts) wires the Vercel AI SDK + SSE
+// without this module knowing about providers, HTTP, or the filesystem.
 // ───────────────────────────────────────────────────────────────────────────
 import type { Img } from './image'
 import { detectBackground, removeBackground } from './chroma'

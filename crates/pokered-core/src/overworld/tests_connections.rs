@@ -1,4 +1,4 @@
-//! Tests for M4.3 — map connections, warp data, and transition logic.
+//! Tests for map connections, warp data, and transition logic.
 
 use crate::alloc_prelude::*;
 use pokered_data::blockset_data;

@@ -12,7 +12,8 @@
 //! Run with:
 //!   cargo test -p pokered-app --test visual_verify_nurse_turn -- --nocapture
 //!
-//! The PNG lands in docs/screenshots/nurse_heal_during_machine.png.
+//! The PNG lands in the cargo cwd as nurse_heal_during_machine.png
+//! (crates/pokered-app); committed evidence lives under docs/screenshots/.
 
 use dotzuki_engine::render_config::RenderConfig;
 use pokered_app::render::draw_overworld;

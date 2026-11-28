@@ -1,7 +1,7 @@
-//! Trait implementations bridging `pokered-data` types with `engine-core` traits.
+//! Trait implementations bridging `pokered-data` types with `dotzuki-engine` traits.
 //!
 //! This module is the single point where concrete pokered data types implement
-//! the generic provider traits defined in `engine-core`. Keeping all trait impls
+//! the generic provider traits defined in `dotzuki-engine`. Keeping all trait impls
 //! here avoids scattering `use dotzuki_engine::…` imports across the data crate
 //! and makes it easy to see which providers are available at a glance.
 

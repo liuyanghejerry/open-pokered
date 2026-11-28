@@ -1,4 +1,4 @@
-//! P0e adoption: pokered's item system expressed through the engine's generic
+//! Pokered's item system expressed through the engine's generic
 //! item-effect + bag/shop driver.
 //!
 //! This module implements the engine traits
@@ -11,11 +11,10 @@
 //! driver so the generic [`dotzuki_engine::items::use_item`] / `buy` / `sell`
 //! drivers become usable from pokered.
 //!
-//! **Staging.** Production call sites are **not** swapped to the engine drivers
-//! in this step — pokered's existing per-effect paths and `MartState` remain
-//! authoritative. This module plus its parity tests prove the engine driver
-//! reproduces pokered behavior for representative items, staging the call-site
-//! swap for a follow-up.
+//! **Not on the production path.** Production call sites do not use the engine
+//! drivers — pokered's per-effect paths (e.g. [`super::bag_use`]) and
+//! `MartState` are authoritative. This module plus its parity tests prove the
+//! engine driver reproduces pokered behavior for representative items.
 //!
 //! The opaque `apply_effect` operates on the engine
 //! [`MonsterInstance`](dotzuki_engine::party::MonsterInstance) for the
@@ -27,11 +26,10 @@
 //! **intentionally return [`ItemUseResult::NoEffect`] through `apply_effect`**
 //! and stay on the concrete [`ItemProvider::use_on_monster`] (`Pokemon`) path
 //! (also engine-exposed), where they are parity-tested. This is *not* a no-op
-//! claim: it is a deliberate swap hazard to track — routing the production
-//! field/battle use path through the generic `apply_effect` today would silently
-//! turn every HP/PP/vitamin/Rare-Candy item into a no-op. Deciding how non-cure
-//! effects flow through the generic driver is the staged follow-up; until then
-//! the concrete path remains authoritative for them.
+//! claim: it is a deliberate swap hazard — routing the production
+//! field/battle use path through the generic `apply_effect` would silently
+//! turn every HP/PP/vitamin/Rare-Candy item into a no-op, so the concrete path
+//! remains authoritative for non-cure effects.
 
 use crate::alloc_prelude::*;
 use crate::battle::state::{Pokemon, StatusCondition};
@@ -195,7 +193,7 @@ impl ItemProvider for PokeItemProvider {
         !matches!(self.usable_in(item), UsageContext::None)
     }
 
-    // ── P0e opaque dispatch ────────────────────────────────────────────────
+    // ── Opaque dispatch ───────────────────────────────────────────────────
 
     fn usable_in(&self, item: &ItemId) -> UsageContext {
         classify(*item)
@@ -207,7 +205,7 @@ impl ItemProvider for PokeItemProvider {
     /// [`MonsterInstance`] (the only effect fully expressible without
     /// `Pokemon`-only data). HP / PP / vitamins / Rare Candy return
     /// [`ItemUseResult::NoEffect`] here and stay on the `use_on_monster`
-    /// (`Pokemon`) path — see the module docs (staged).
+    /// (`Pokemon`) path — see the module docs.
     fn apply_effect<M: MonsterProvider>(
         &self,
         provider: &M,
@@ -238,10 +236,10 @@ impl ItemProvider for PokeItemProvider {
 ///
 /// Uses the pokered [`use_status_cure`] dispatcher as the source of truth for
 /// the item→status mapping (and the Full Heal "cure all") so the engine path
-/// and the legacy path agree.
+/// and the concrete `Pokemon` path agree.
 fn status_cured_by(item: ItemId, status: MonsterStatus, current_hp: u16) -> Option<String> {
     // Fainted monsters cannot be treated with status-cure items (matches
-    // the legacy `use_status_cure` HP-zero guard).
+    // the `use_status_cure` HP-zero guard).
     if current_hp == 0 {
         return None;
     }
@@ -272,13 +270,12 @@ impl ShopProvider for PokeShopProvider {
     type Item = ItemId;
     type ShopId = u8;
 
-    /// **Staged: no stock wiring.** Returns an empty inventory. Only the
+    /// **No stock wiring.** Returns an empty inventory. Only the
     /// price/can_sell side of the shop driver is delegated to
     /// [`crate::items::shop`]; actual per-mart *stock* (which `ItemId`s a given
-    /// shop sells, and at what unit) is still owned by pokered's `MartState` and
-    /// is **not** sourced here. A real implementation would map `shop_id` to a
-    /// mart's item list. Until then this provider can price and (dis)allow sales
-    /// but cannot enumerate buyable goods, so it is not yet a substitute for the
+    /// shop sells, and at what unit) is owned by pokered's `MartState` and
+    /// is **not** sourced here. This provider can price and (dis)allow sales
+    /// but cannot enumerate buyable goods, so it is not a substitute for the
     /// production mart inventory. Do not read this as a working stock source.
     fn shop_inventory(&self, _shop_id: &u8) -> Vec<(ItemId, u32)> {
         Vec::new()

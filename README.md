@@ -66,7 +66,7 @@ Screenshots are regenerated with `scripts/capture_readme_screenshots.sh` (headle
 
 ## Highlights
 
-- **Faithful & end-to-end verified** — all 248 maps, 151 species, moves, items, and game logic rebuilt from the disassembly (`docs/FIDELITY_GAPS.md`), verified through a full fresh clear (`NEW GAME` → Elite Four → Champion → Hall of Fame → Credits → ending autosave → separate-process `CONTINUE`), all post-game legendaries (Zapdos, Moltres, Articuno, Cerulean Cave Mewtwo), and all optional side-quests driven end-to-end with real button inputs
+- **Faithful & end-to-end verified** — all 248 maps, 151 species, moves, items, and game logic rebuilt from the disassembly ([fidelity notes](docs/fidelity.md)), verified through a full fresh clear (`NEW GAME` → Elite Four → Champion → Hall of Fame → Credits → ending autosave → separate-process `CONTINUE`), all post-game legendaries (Zapdos, Moltres, Articuno, Cerulean Cave Mewtwo), and all optional side-quests driven end-to-end with real button inputs
 - **Playable instantly** — a full WebAssembly build runs directly in the browser, and prebuilt bare-metal GBA ROMs (`pokered-gba.gba`) are published on [GitHub Releases](https://github.com/liuyanghejerry/open-pokered/releases/latest)
 - **Cross-platform** — native desktop app, web, Game Boy Advance (`no_std`), Android, iOS, and a terminal frontend from one codebase
 - **Bilingual** — every screen and line of dialogue in English and 中文, switchable in-game
@@ -76,7 +76,7 @@ Screenshots are regenerated with `scripts/capture_readme_screenshots.sh` (headle
 
 ## Beyond the original
 
-The game itself stays faithful — same mechanics, same maps, [deliberate bugs included](docs/FIDELITY_GAPS.md). What follows is what the remake adds around it: things a 1996 cartridge on a Game Boy with a link cable could not do.
+The game itself stays faithful — same mechanics, same maps, [deliberate bugs included](docs/fidelity.md). What follows is what the remake adds around it: things a 1996 cartridge on a Game Boy with a link cable could not do.
 
 - **One codebase, seven targets** — native desktop binary, WebAssembly web build, bare-metal **Game Boy Advance ROM** (`crates/pokered-gba`, `no_std`), Android, iOS, a **terminal frontend** (`pokered-tui`: the same game as half-block cells in a true-color terminal), and headless mode, which runs the update loop with no window at all
 - **Bilingual end to end** — a language-select screen at boot (`--lang en|zh`), 2,700+ `@t("english", "中文")` lines across every map, localized menus and species/move/item names, a bundled OFL CJK pixel font, and **pinyin input** on the naming screen
@@ -134,7 +134,7 @@ screen Bag {
 
 ### Why AI agents work well here
 
-Read state → drive inputs deterministically → verify the pixels. That loop maps one-to-one onto an agent's working cycle, and the repo ships agent-facing tooling built on it (debug and visual-verification skills under `.agents/skills/`). Fidelity audits (`docs/FIDELITY_GAPS.md`) and the screenshots above are products of the same loop: features get implemented, driven, and visually verified end to end — by humans or by agents.
+Read state → drive inputs deterministically → verify the pixels. That loop maps one-to-one onto an agent's working cycle, and the repo ships agent-facing tooling built on it (debug and visual-verification skills under `.agents/skills/`). Fidelity notes (`docs/fidelity.md`) and the screenshots above are products of the same loop: features get implemented, driven, and visually verified end to end — by humans or by agents.
 
 ## Model benchmark
 

@@ -213,9 +213,6 @@ fn draw_menu(bx: u32, by: u32, bw: u32, labels: &[String], cursor: usize, fb: &m
     }
 }
 
-// `zh_main_menu_label` / `zh_pc_line` (+ the PC_LINE_ZH table) moved to
-// `pokered_data::ui_text` so the TUI frontend shares them; re-imported below.
-
 /// "BOX No.N" indicator (bills_pc.asm:149-169).
 fn draw_box_no(save: &SaveData, fb: &mut FrameBuffer, is_zh: bool) {
     let bx = 9 * T;
@@ -500,9 +497,6 @@ fn draw_league_hof(pc: &PcScreen, resources: &mut Option<ResourceManager>, fb: &
         view.species, view.level, &view.nickname, fb, is_zh,
     );
 }
-
-// The exact `PC_LINE_ZH` table and `zh_pc_line` moved to `pokered_data::ui_text`
-// (shared with the TUI); imported at the top of this file.
 
 #[cfg(test)]
 mod layout_tests {

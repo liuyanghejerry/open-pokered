@@ -11,11 +11,10 @@
 // with the standard found / too-much-stuff dialogue. The four signs are static
 // text.
 //
-// Note: Safari Zone mechanics (500-step ball-only catching, declining step
-// counter, no faint/run) are not modeled by the DSL surface; the map's wild
-// encounters fall through to ordinary battles, and the GOLD_TEETH pickup here is
-// a plain ground item rather than part of the warden's reward exchange. This is
-// a known global Safari stub, not specific to this map.
+// Note: Safari Zone mechanics (ball/bait/rock/run battles, the 500-step
+// counter and timeout) are engine-side, not script logic (see SafariZoneGate).
+// The GOLD_TEETH pickup here is a plain ground item; the warden's HM04 exchange
+// lives in WardensHouse.
 
 game_scene SafariZoneWest {
   // ── PokeBall ground item (npc 1) — MAX_POTION ───────────────────────────

@@ -1167,8 +1167,8 @@ pub struct OverworldScreen<G: GameData = pokered_data::impl_traits::PokemonRedDa
     pub(crate) boulder_resume_poll: Option<(bool, bool)>,
     pub(crate) start_menu_entry: Option<super::display_text_init::DisplayTextInit>,
     /// Dark-cave palette state (wMapPalOffset): set on entering Rock Tunnel,
-    /// cleared by FLASH or by leaving. The darkened *rendering* is a
-    /// renderer-side follow-up; this tracks the logic state.
+    /// cleared by FLASH or by leaving. This tracks the logic state; the
+    /// pokered-app overworld renderer applies the darkened palette.
     pub dark_cave: special_terrain::DarkCaveState,
     /// wStatusFlags6 BIT_ALWAYS_ON_BIKE — the Cycling Road forced-bike lock
     /// (CheckForceBikeOrSurf on map entry; released by the gates, FLY/DIG/
@@ -2424,7 +2424,9 @@ impl<G: GameData<Tileset = TilesetId>> OverworldScreen<G> {
                     })
                 }
             },
-            // TOWN MAP: the full scrollable KANTO map screen is a follow-up.
+            // TOWN MAP: the bag opens the scrollable KANTO viewer
+            // (`GameScreen::TownMap`, pokered-app) before reaching here; this
+            // text only answers direct callers of the field-item path.
             ItemId::TownMap => Some("You checked the\nTOWN MAP.".to_string()),
             // These have dedicated ItemUsePtrTable handlers in Gen I; they do
             // not use the generic OAK refusal shown for unusable items.

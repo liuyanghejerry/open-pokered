@@ -14,8 +14,8 @@
 game_scene Colosseum {
   // ── Link opponent (npc 1) ──────────────────────────────────────────────
   // In the original this is the other connected player; talking to them shows
-  // "!" before the link battle starts. Without a link API this stays a local
-  // placeholder (no battle follows the "!").
+  // "!" before the link battle starts. The battle itself is started from the
+  // gameboy desks below (linkStart()).
   @storyline("talkOpponent") {
     @trigger(map = "Colosseum", npc = 1)
     @speaker("") { @t("!", "！") }

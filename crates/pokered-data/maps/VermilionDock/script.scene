@@ -22,10 +22,9 @@
 //   pokered-core's ShipDepartureState; the renderers draw the scroll +
 //   puffs).
 //
-// STUBS:
+// Approximation:
 //   - The original drives the walk-out with simulated joypad input + wJoyIgnore;
-//     approximated with movePlayer up the dock per the stub policy for
-//     forced-movement scripts.
+//     approximated with movePlayer up the dock.
 
 game_scene VermilionDock {
   @load {
@@ -50,7 +49,7 @@ game_scene VermilionDock {
         // step would land off-map, so it is unreachable here: stepping onto
         // the warp tile (14,0) already fires the warp during scripted
         // movement, so two steps suffice to leave the map.
-        // That fixed 3-step PAD_UP walk is what movePlayer implements below.
+        // movePlayer below walks those two steps.
         // The warp replaces this script, so latch completion before moving.
         setFlag("EVENT_WALKED_OUT_OF_DOCK")
         setFlag("EVENT_LEFT_SS_ANNE_VIA_GANGPLANK")

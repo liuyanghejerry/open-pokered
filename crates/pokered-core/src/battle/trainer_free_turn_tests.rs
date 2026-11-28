@@ -1,6 +1,6 @@
 //! MainInBattleLoop still consults TrainerAI after a consumed player action.
 //! These exercise the production item phase and voluntary-switch entry points,
-//! rather than the retired test-only enemy_ai_action_inner wrapper.
+//! rather than the test-only enemy_ai_action_inner wrapper.
 use super::*;
 use crate::pokemon::stats::create_pokemon_with_moves;
 

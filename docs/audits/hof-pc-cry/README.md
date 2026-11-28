@@ -1,12 +1,11 @@
 # Hall of Fame PC: finish each cry before reading buttons
 
-> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见[审计材料约定](../README.md)。
+> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见 [AGENTS.md 验证与证据约定](../../../AGENTS.md#validation-and-evidence)。
 
 
 The previous viewer accepted A/B while its current Pokémon's cry was playing.
 A could immediately replace that Pokémon and start the next cry; B could exit.
-The original waits for the cry before reading either button. The earlier claim
-in `docs/fidelity-pc-audio-42-45.md` that the original did not wait was incorrect.
+The original waits for the cry before reading either button.
 
 The viewer now starts the existing sound wait for each displayed Pokémon. Its
 live held-input path preserves the PC caller's sampled button history during

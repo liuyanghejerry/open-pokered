@@ -3,8 +3,8 @@
 // real Game DSL API surface. This is the Route 7 entrance to the east-west
 // Underground Path: a single NPC (a middle-aged man) with one line of dialogue.
 // The original script only sets wLastMap = ROUTE_7 on entry (warp-return
-// bookkeeping with no player-facing effect and no DSL API), so there is no
-// @load block.
+// bookkeeping the engine applies itself via map_loading::scripted_last_map), so
+// there is no @load block.
 
 game_scene UndergroundPathRoute7 {
   // ── Middle-aged man (npc 1) ────────────────────────────────────────────

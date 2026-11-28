@@ -59,8 +59,8 @@ These never open a window:
 |------|---------|
 | `--debug-modules save,overworld,battle` | Per-module debug logging → `pokered-debug.log`. Modules: `save overworld battle menu audio warp event render all` |
 | `--scripts-dir <PATH>` | Directory of per-map script folders (`script.scene` / `script_config.json`). Defaults to the bundled embedded scenes. |
-| `--demo` | Run the jrpg-engine multi-layer demo map instead of Pokémon Red. |
-| `--watch` | Hot-reload `.tmx` / `.png` / `.js` under `assets/` (debug builds). |
+| `--demo` | Run the dotzuki engine multi-layer demo map instead of Pokémon Red. |
+| `--watch` | Hot-reload `.tmx` / `.png` / `.js` / `.scene` files under the `gfx/` parent directory, `assets/`, and `--scripts-dir` (debug builds only). |
 
 ## Resource directories
 
@@ -69,7 +69,7 @@ embedded features below):
 
 | Resource | Default location | Contents |
 |----------|------------------|----------|
-| **Graphics** (`gfx/`) | `gfx/` (sibling of the example's `crates/`) | tilesets, sprites, fonts, … |
+| **Graphics** (`gfx/`) | `gfx/` at the repository root (sibling of `crates/`) | tilesets, sprites, fonts, … |
 | **Map data** (`maps/`) | `crates/pokered-data/maps/` | per-map `map.json` / `map.blk` / `script.scene` |
 
 > **First-time setup (required):** `gfx/` is not committed to this repo — it is

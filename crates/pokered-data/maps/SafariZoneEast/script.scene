@@ -10,10 +10,8 @@
 // its toggle, so the handler just hands over the item with the standard
 // found / too-much-stuff dialogue. The three signs are static text.
 //
-// Note: Safari Zone mechanics (500-step ball-only catching, declining step
-// counter, no faint/run) are not modeled by the DSL surface; the map's wild
-// encounters fall through to ordinary battles. This is a known global Safari
-// stub, not specific to this map.
+// Note: Safari Zone mechanics (ball/bait/rock/run battles, the 500-step
+// counter and timeout) are engine-side, not script logic (see SafariZoneGate).
 
 game_scene SafariZoneEast {
   // ── PokeBall ground item (npc 1) — FULL_RESTORE ─────────────────────────

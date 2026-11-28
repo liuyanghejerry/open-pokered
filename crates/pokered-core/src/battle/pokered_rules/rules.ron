@@ -4,11 +4,11 @@
 // of truth the dual-mode `dotzuki_rules::RuleSource` loads either BAKED
 // (include_str!, release) or from DISK (dev, hot-reloaded).
 //
-// SCOPE (HONEST): only the bucket-A effects genuinely expressible with TODAY's
-// op vocabulary + the type chart are here. P1 is ADDITIVE and DIFFERENTIAL-ONLY:
-// the legacy `apply_move_effect` dispatcher stays the production oracle; these
-// data effects are run side-by-side through the StackDriver and asserted to
-// produce an IDENTICAL BattleState + identical rng consumed() vs legacy.
+// SCOPE: the effects expressible with the op vocabulary + the type chart are
+// here; the rest are game-side native handlers (pokered_rules/mod.rs,
+// p5_native.rs). The production StackDriver runs these records; the legacy
+// `apply_move_effect` dispatcher is only a test oracle, and the differential
+// tests assert an IDENTICAL BattleState + identical rng consumed() vs it.
 //
 // THE DAMAGE AUTHORITY: `pokered_core::battle::damage::calculate_damage` stays
 // the single damage authority (it folds STAB + the type chart + the ×roll/255
@@ -23,7 +23,8 @@
 //     authority, not a second fold. (This is the faithful Gen-1 composition: the
 //     real super-effective/resisted/STAB numbers come out of calculate_damage.)
 //
-// What is authored as DATA here (vs DEFERRED — see the module doc):
+// The P1 records (the later P2-P4 sections below add statuses, drain/recoil,
+// special damage, foe stat-downs and multi-hit):
 //   • ~31 pure-damage moves (NoAdditionalEffect) + Swift  → [DealMoveDamage, ApplyTypeChart]
 //   • the 9 used self-Boost effects (+1 / +2 stat stages on self) → [Boost(... Source)]
 //     (AccuracyUp1/AccuracyUp2/EvasionUp2 of the 11 variants are unused in Gen-1)
@@ -33,10 +34,7 @@
 // "hit then apply effect" branch) and target `Source` (the mover), since on
 // DamagingHit `target` = the defender and `source` = the actor.
 //   • Splash (no-op)                                      → (no hooks)
-// DEFERRED to a later phase (today's vocabulary lacks the primitive):
-//   • Drain  (needs HealFraction `of: LastDamage`)
-//   • Recoil (needs DamageFraction `of: LastDamage`)
-//   • PayDay (needs an AWARD-resource / session-coin op; PayResource only DEDUCTS)
+// Pay Day's coin award has no data op (PayResource only DEDUCTS); it is native.
 Ruleset(
     // The pokered stat names; order = the interned stat index the binding maps ↔
     // `pokered_core::battle::stat_stages::StatIndex`.
@@ -137,12 +135,8 @@ Ruleset(
         //   The `chance:[n,256]` gate is bit-identical to the legacy `byte < n`
         //   (52/103/26/77/85), one byte drawn (doc 11 §4.1).
         //
-        // DEFERRED (honest — not P2-expressible; see the module doc):
-        //   • Sleep primary (rng&7 turn count → needs StatusWithDuration)
-        //   • Toxic branch of PoisonEffect (badly-poisoned counter → arena state)
-        //   • Flinch/Confusion side (need SetVolatile + EffectStateKind slot)
-        //   • PayDay (needs an AWARD-resource / session-coin op; PayResource DEDUCTS)
-        //   • the foe stat-down side effects (need the nested TryBoost veto driver)
+        // Sleep, Toxic, confusion, flinch and the foe stat-downs are authored
+        // below; PayDay stays native (no AWARD-resource / session-coin op).
 
         // ── POISON side-effect: poison-type immunity (HasType Poison) + Substitute
         //    block + no-status guard. PoisonEffect uses percent * 255 / 100 + 1:
@@ -244,7 +238,7 @@ Ruleset(
                 ]),
             ]),
         // PoisonEffect (Poisonpowder — the PLAIN poison branch; Toxic's badly-
-        //    poisoned ramp is DEFERRED). Poison-type immunity + Substitute block.
+        //    poisoned ramp is `status.toxic` below). Poison-type immunity + Substitute block.
         Effect(id: "status.poison", kind: Move, power: 0, type: "Poison", accuracy: 75,
             hooks: [
                 Hook(on: "DamagingHit", do: [
@@ -476,8 +470,7 @@ Ruleset(
         //      handlers short-circuit on these effects (only the accuracy byte is
         //      drawn), matching the standalone legacy oracle's zero-rng path
         //      (`damage_effects::apply_special_damage`/`apply_super_fang`/`apply_ohko`,
-        //      which the production `execute_turn` does NOT wire — an honest
-        //      finding: there is no `execute_turn` oracle for these, so the
+        //      which the legacy `execute_turn` oracle does NOT wire, so the
         //      standalone fn IS the oracle). All records are power-0 here so no
         //      formula draw occurs even via the harness's real MoveData (the native
         //      handlers also gate on the effect).
@@ -530,11 +523,8 @@ Ruleset(
         // pure-damage move (power 70 / 85, Fighting) — it rides the `move.tackle`
         // pure-damage record (`record_id_for_move` falls through to it; the real
         // MoveData governs power/type/accuracy). The CRASH-ON-MISS half (the user
-        // takes 1 HP when the move misses) needs the `on:Miss` hook event, which
-        // does NOT exist yet (blueprint 15 §3 "New engine seam: on:Miss" — phase
-        // P5). DEFERRED to P5 with this note: JumpKick's damage is authored as data
-        // (the pure-damage path); only its crash is deferred. (Authoring the crash
-        // now would require a non-additive engine event, which P3 must not add.)
+        // takes 1 HP when the move misses) rides the engine's `Event::OnMiss` seam
+        // as the native `jump_kick_crash` handler (pokered_rules/mod.rs), not data.
 
         // ═══════════════════════════════════════════════════════════════════════
         // P3 — FOE STAT-DOWN via the NESTED-VETO driver (blueprint 15 §2 bucket-B

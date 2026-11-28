@@ -1,9 +1,9 @@
 // CeladonMartRoof — translated from the original disassembly
 // (scripts/CeladonMartRoof.asm, text/CeladonMartRoof.asm) to the real Game DSL API.
 // The roof has a Super Nerd (plain dialogue), a thirsty Little Girl who trades a
-// drink for a TM (drink-select menu approximated with hasItem/takeItem + @choice),
-// three vending-machine signs (purchase implementable with @choice + hasMoney/
-// takeMoney/giveItem + playSound), and a current-floor sign.
+// drink for a TM (filterBag drink-select menu + takeItem), three vending-machine
+// signs (@choice menu + hasMoney/takeMoney/giveItem + vendingDelivery), and a
+// current-floor sign.
 
 game_scene CeladonMartRoof {
   // ── Super Nerd (npc 1) ─────────────────────────────────────────────────
@@ -21,8 +21,7 @@ game_scene CeladonMartRoof {
   // drink) consumes it and rewards a TM:
   //   FRESH WATER -> TM13 (ICE BEAM), SODA POP -> TM48 (ROCK SLIDE),
   //   LEMONADE    -> TM49 (TRI ATTACK).
-  // No dynamic item-select menu API exists, so the carried-drinks menu is
-  // approximated with hasItem() guards and a fixed @choice. The per-drink
+  // The carried-drinks menu is reproduced with filterBag (below). The per-drink
   // "already gave" guard is the same TM flags the original checks.
   @storyline("talkLittleGirl") {
     @trigger(map = "CeladonMartRoof", npc = 2)

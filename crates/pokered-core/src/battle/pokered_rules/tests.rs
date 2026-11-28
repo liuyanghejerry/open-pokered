@@ -3324,9 +3324,9 @@ fn blocked_move_logs_blocked_event_via_driver() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// P6b TRANSLATOR (slice 1) — TurnEvent → pokered battle text. The production loop
-// will eventually call this instead of the scattered text sites; here it is proven
-// (test-side) to reproduce `format_move_outcome`'s move-announcement block exactly.
+// TRANSLATOR — TurnEvent → pokered battle text. The production copy is
+// `runtime::translate_turn`; here it is proven (test-side) to reproduce
+// `format_move_outcome`'s move-announcement block exactly.
 // The TurnLog carries the structural facts (MoveUsed / Crit / Missed / Blocked);
 // effectiveness is RE-DERIVED game-side (the engine reports only structural damage).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3349,7 +3349,7 @@ fn effectiveness_category(move_type: PokemonType, def1: PokemonType, def2: Pokem
 }
 
 /// The move-announcement text block for ONE mover, matching the production
-/// `format_move_outcome` (battle/mod.rs:863). `blocked_reason` (Some when the mover
+/// `BattleScreen::format_move_outcome` (battle/mod.rs). `blocked_reason` (Some when the mover
 /// hit a `Blocked` gate) maps the mon's status via the same wording as
 /// `format_cannot_move`; it CLEARS the "used" line (legacy parity).
 fn move_announcement(
@@ -4311,7 +4311,8 @@ fn primary_paralysis_follows_red_type_and_substitute_rules() {
 }
 
 /// PRIMARY poison (Poisonpowder, PoisonEffect plain branch): guaranteed poison on a
-/// hit. Both Pikachu (non-Poison). The Toxic badly-poisoned branch is DEFERRED.
+/// hit. Both Pikachu (non-Poison). The Toxic badly-poisoned branch is the separate
+/// `status.toxic` record.
 #[test]
 fn primary_status_poisonpowder() {
     let mut s = Scenario::base("Poisonpowder poisons (primary)", MoveId::Poisonpowder);

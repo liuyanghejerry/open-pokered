@@ -1,7 +1,7 @@
 # `gfx/` — Original-Game Graphics Assets (fetched from upstream)
 
-The pokered example's `gfx/` directory (`gfx/`,
-a sibling of its `crates/`) holds the Pokémon Red/Blue graphics assets the Rust
+The repository-root `gfx/` directory (a sibling of
+`crates/`) holds the Pokémon Red/Blue graphics assets the Rust
 project consumes (PNG sources plus a handful of `.bst`/`.tilemap`/`.rle` data
 files). **These files are not committed to this repository.** They are a
 byte-for-byte copy of the [`pret/pokered`](https://github.com/pret/pokered)
@@ -38,13 +38,17 @@ They are read:
   `ResourceManager` (`AssetRoot::auto_detect()` finds `gfx/` via
   `POKERED_GFX_DIR`, the path baked relative to the crate manifest, a `gfx/` in
   or above the working dir, or next to the executable);
-- at **build time** for embedded targets (wasm/android/ios), where
-  `pokered-renderer/build.rs` `include_bytes!`s every PNG/tilemap into the
-  binary (silently embedding nothing if `gfx/` is absent);
+- at **build time** for embedded targets (wasm/android/ios, or any build with
+  the `embedded-assets` feature), where `pokered-renderer/build.rs`
+  `include_bytes!`s every PNG/tilemap into the binary (silently embedding
+  nothing if `gfx/` is absent);
+- at **build time** for the bare-metal GBA target, where
+  `pokered-renderer/build.rs` pre-converts the PNGs to GB tile data in ROM
+  (this build fails if `gfx/` is absent);
 - optionally at build time by `pokered-data/build.rs` for custom tilesets
-  (`gfx/blocksets/*.bst`, gated on `tileset_extras.json`);
-- by the conversion tools and editors (`tools/asset-converter`,
-  `tools/pokered-editor`, `tools/jrpg-editor`).
+  (cloned `gfx/blocksets/*.bst`, registered in the editor-written
+  `crates/pokered-data/tileset_extras.json`; absent file ⇒ no custom tilesets);
+- by the editor (`tools/pokered-editor`).
 
 ## Asset Subdirectories
 | Subdirectory | Content |
@@ -71,4 +75,5 @@ They are read:
 | `slots/` | Slot machine graphics |
 | `player/` | Player sprites (cycling, surfing, fishing frames) |
 
-See `ANALYSIS.md` at the repo root for the historical assembly graphics pipeline.
+For the original assembly graphics pipeline (PNG → 1bpp/2bpp via `rgbgfx`), see
+upstream [`pret/pokered`](https://github.com/pret/pokered).

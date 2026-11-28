@@ -3,20 +3,19 @@
 //!
 //! This is the make-or-break prerequisite for the whole pokered battle
 //! migration. Every prior slice (1-7) drives a two-mover turn whose ENEMY move
-//! is fixed; none exercises the one draw the production loop interleaves: the AI
-//! `pick_enemy_move` `rand::random()`. The blueprint flagged that AI-draw
+//! is fixed; none exercises the one draw the live loop interleaves: the AI
+//! enemy-move pick (then `pick_enemy_move` via `rand::random()`). The blueprint flagged that AI-draw
 //! interleave as the **top unproven hazard** (risk #1) — "can silently desync
 //! every turn".
 //!
 //! ## The finding (the load-bearing P0 result)
 //!
-//! Reading the production live loop `BattleScreen::execute_turn_with_move`
-//! (`mod.rs:1760-1885`):
-//!   * `pick_enemy_move` is called at `mod.rs:1766` — drawing the AI byte(s)
-//!     (`rand::random::<u8>()` trainer pick `mod.rs:794`, or
-//!     `rand::random::<usize>() % len` wild fallback `mod.rs:803`) —
-//!   * STRICTLY BEFORE `generate_turn_randoms()` at `mod.rs:1784` (which rolls
-//!     `order_random`, then first_mover, then second_mover MoveRandoms).
+//! The pre-migration live loop `BattleScreen::execute_turn_with_move` drew the
+//! AI enemy-move byte(s) (trainer pick, or the wild fallback) STRICTLY BEFORE the
+//! turn's pre-rolled randoms (`order_random`, then first_mover, then
+//! second_mover MoveRandoms). The current loop keeps that order: the AI pick
+//! (`pick_enemy_move_impl`, drawing from the battle RNG outside link battles)
+//! precedes the `StackDriver` turn.
 //!
 //! So the AI draw is a clean PREFIX of the turn's RNG stream, NOT an interleave
 //! mid-`TurnRandoms`. **A prefixed draw IS reproducible by a streamed `BattleRng`**
@@ -26,8 +25,8 @@
 //! stack path, runs the rest of the turn, and asserts IDENTICAL resulting
 //! `BattleState` AND identical `consumed()` (AI count + turn count).
 //!
-//! Additive + test-only (`#[cfg(test)]`); does NOT touch the production battle
-//! loop. The legacy [`execute_turn`](super::turn::execute_turn) stays the oracle;
+//! Additive + test-only (`#[cfg(test)]`). The legacy
+//! [`execute_turn`](super::turn::execute_turn) is the test oracle;
 //! the real AI code (`move_choice_layers`/`choose_moves`/`pick_move`) is re-homed,
 //! not reimplemented.
 

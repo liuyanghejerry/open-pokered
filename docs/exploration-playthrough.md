@@ -46,8 +46,8 @@ worker 都复制自己的 checkpoint，并使用自己的游戏进程、存档�
 
 当前 manifest 覆盖：Daisy 在图鉴前后的对话、城镇地图奖励、常青市隐藏药水、
 Route 22 Boulder Badge 门禁、Pewter 博物馆拒票分支、Vermilion Pokémon Fan Club
-自行车兑换券、Fuchsia 好钓竿，以及 Route 5/6/8 的 Saffron 门禁。所有 milestone
-都有显式 checkpoint 条目，后续新增支线只需在
+自行车兑换券、Fuchsia 好钓竿，以及 Route 5/6/8 的 Saffron 门禁。m01–m49
+都有显式 checkpoint 条目（赛后 m50–m52 暂无条目，按空探针池处理），后续新增支线只需在
 `scripts/exploration_probes.json` 增加 manifest 场景和必要的通用动作。
 
 报告中的 `checkpoint_coverage` 会同时列出每个节点可用和实际抽中的 probe；

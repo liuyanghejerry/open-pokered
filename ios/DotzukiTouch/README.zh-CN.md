@@ -7,11 +7,14 @@
 >
 > 本文是 `README.md` 的中文翻译，同步至引擎版本 v0.9.0（源文档 commit 843113598fd46471c136faac0b5b4145b4104bde）。
 > 内容以英文源为准；发现不一致请更新英文源再同步翻译。
+>
+> 本目录是 open-pokered 对引擎 `workspace/crates/dotzuki-mobile/controls` 包的内置副本；
+> 下文指向引擎文档和脚本的链接均指向 dotzuki 仓库。
 
 将共享移动触控覆盖层接入 iOS 游戏，或修改 Android 和 HarmonyOS 导出器使用的控制器。
 
-开始前，请阅读[移动架构](../../../docs/explanation/mobile-architecture.zh-CN.md)。
-控制器输出[引擎](../../../docs/reference/glossary.md#engine)的八位输入，
+开始前，请阅读[移动架构](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/explanation/mobile-architecture.zh-CN.md)。
+控制器输出[引擎](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/reference/glossary.md#engine)的八位输入，
 不依赖具体游戏、渲染器或 Rust 运行时实例。
 
 ## iOS 接入
@@ -73,21 +76,22 @@ A/B 的可见圆形小于触摸矩形。独立热区互不重叠，菜单热区�
 
 对话避让回归在 HarmonyOS 6.1.1 API 24 arm64 模拟器的 2584×1828 窗口中验证，
 覆盖默认布局和大小为 1.2 的镜像布局：
-[修复前](../../../docs/assets/harmony-touch/harmony-dialogue-before.png)、
-[修复后](../../../docs/assets/harmony-touch/harmony-dialogue-after.png)、
-[镜像布局](../../../docs/assets/harmony-touch/harmony-dialogue-mirrored.png)。
+[修复前](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/assets/harmony-touch/harmony-dialogue-before.png)、
+[修复后](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/assets/harmony-touch/harmony-dialogue-after.png)、
+[镜像布局](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/assets/harmony-touch/harmony-dialogue-mirrored.png)。
 截图使用同一段 NPC 对话。底部对话区上方的选项菜单仍可能与 A/B 重叠；
 通用移动 ABI 不提供这些菜单的边界。
 
-从仓库根目录运行共享控制器测试：
+从 open-pokered 仓库根目录运行共享控制器测试：
 
 ```bash
-workspace/crates/dotzuki-mobile/controls/tests/run.sh
+ios/DotzukiTouch/tests/run.sh
 ```
 
+引擎仓库中同一测试位于 `workspace/crates/dotzuki-mobile/controls/tests/run.sh`。
 测试使用 C++17 及地址/未定义行为检查，覆盖多指归属、连续换向、死区、
 斜向切换缓冲、取消、布局变化、设置激活、安全区、镜像布局和浮动模式。
-仓库 Linux CI 执行此测试。
+引擎仓库的 Linux CI 执行此测试。
 
 原生验收与几何测试分开：构建导出的宿主、操作设置编辑器、同时按住方向和 A/B、
 切换正反横屏、用系统界面打断游戏，确认返回后所有按键均已释放。
@@ -95,12 +99,12 @@ workspace/crates/dotzuki-mobile/controls/tests/run.sh
 iOS 接入还需验证宿主的 scene 暂停处理和手柄切换。
 
 Android 原生视图测试位于 `tests/android/TouchInstrumentation.java`。
-`scripts/test-android-touch.py --help` 描述如何针对已导出项目与 adb 设备执行测试。
+引擎的 [`scripts/test-android-touch.py`](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/scripts/test-android-touch.py) `--help` 描述如何针对已导出项目与 adb 设备执行测试。
 脚本构建独立副本，使用应用标识 `com.dotzuki.touchregression`，不会修改输入项目。
 测试检查全窗口布局、抬起一指后的触点 ID、失焦释放和尺寸变化释放。
 安装的测试应用使用独立的存档与设置空间。
 
-iOS package 的 `tests/ios` 包含 XCTest 接入测试；**iOS touch controls** 工作流
+iOS package 的 `tests/ios` 包含 XCTest 接入测试；引擎仓库的 **iOS touch controls** 工作流
 在 macOS runner 的 iPhone 模拟器中构建并测试组件。
 UIKit 测试验证 Swift API 导入、布局命中、镜像偏好和释放回调，
 并将覆盖层渲染图附加到测试结果。

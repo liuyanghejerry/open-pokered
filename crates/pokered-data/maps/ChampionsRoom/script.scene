@@ -17,7 +17,8 @@
 //    name (text_ram wNameBuffer); the <STARTER> placeholder resolves it from
 //    the lead party member.
 //  - The original auto-walks the player to the Hall of Fame warp via simulated
-//    joypad input; we approximate the cutscene's end with warpTo(HallOfFame).
+//    joypad input; reproduced with movePlayer along the same path, then
+//    warpTo(HallOfFame).
 
 game_scene ChampionsRoom {
   // ── On-entry cutscene: the championship rival battle + Oak ───────────────

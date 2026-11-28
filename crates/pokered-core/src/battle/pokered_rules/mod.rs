@@ -29,29 +29,16 @@
 //! charge gathering, Bide release and trapping continuations keep their own
 //! bypasses. Self boosts and healing do not call MoveHitTest.
 //!
-//! ## Honest bucket-A scope (data vs deferred)
+//! ## Data vs native scope
 //!
-//! Authored as PURE DATA in P1 (today's op vocabulary + the type chart):
-//!   * pure-damage moves (`NoAdditionalEffect`) + Swift → `[DealMoveDamage, ApplyTypeChart]`
-//!   * the 9 *used* self-Boost effects (+1 / +2 stage on self) → `[Boost(stat, ±N, Host)]`
-//!     (of the 11 self-Boost variants, AccuracyUp1/AccuracyUp2/EvasionUp2 have 0 moves in Gen-1)
-//!   * Recover / Softboiled (`HealEffect`, heal 1/2 max HP) → `[HealFraction(Host, MaxHp, 1/2)]`
-//!   * Splash (no-op) → no hooks.
-//!
-//! DEFERRED to a later phase — today's vocabulary lacks the needed primitive:
-//!   * **Drain** (`DrainHpEffect`): needs `HealFraction` with `of: LastDamage`
-//!     (heal 1/2 the damage DEALT). The `FractionOf` enum has only `MaxHp`/`CurHp`.
-//!   * **Recoil** (`RecoilEffect`): needs `DamageFraction` with `of: LastDamage`
-//!     (self-damage 1/4 the damage dealt). Same missing fraction base.
-//!   * **PayDay** (`PayDayEffect`): needs an AWARD-resource / session-coin op;
-//!     `PayResource` only **deducts** a cost (and fails if unaffordable). PayDay
-//!     adds `level·2` to the coin pool (provider session state, blueprint §4) —
-//!     no op expresses that today.
-//!
-//! These three are listed as "A" in the blueprint's summary table, but its own
-//! per-effect op-spec (§2 rows `DrainHpEffect`/`RecoilEffect`/`PayDayEffect`)
-//! reveals the `lastDamage` / coin-award reach. We MOVE them to a later phase
-//! rather than sneak native logic into a "data" move (the §6 honesty mandate).
+//! Authored as DATA in [`rules.ron`](./rules.ron) (the op vocabulary + the type
+//! chart): pure-damage moves + Swift, self-Boosts, Recover/Softboiled, Splash,
+//! side/primary statuses (incl. Toxic, confusion, flinch, Leech Seed),
+//! screens/Mist/Focus Energy/Rest, Explosion, Drain/Dream Eater, Recoil/Struggle,
+//! fixed/OHKO/Super Fang damage, foe stat-downs and multi-hit. Everything the
+//! vocabulary cannot express (SleepEffect's rejection sampling, Pay Day coins,
+//! Jump Kick crash, multi-turn lock-in, Counter/Bide, Substitute, Haze, the
+//! data-reach moves …) is a game-side native handler here or in [`p5_native`].
 //!
 //! ## Dual-mode sourcing (doc 11 §4.2)
 //!
@@ -60,10 +47,10 @@
 //! DISK with a watcher. Both yield the SAME [`Ruleset`]. A test proves baked and
 //! disk compile to byte-identical registries.
 
-// PRODUCTIONIZED (P6 flip): the provider now compiles in non-test builds so the
-// live battle loop can route through it. The differential tests in `tests` /
-// `p5_tests` self-gate via their own `#![cfg(test)]`. `allow(dead_code)` covers the
-// test-only setup helpers + the surface not yet called by the production loop.
+// The provider compiles in non-test builds; the live battle loop routes through
+// it. The differential tests in `tests` / `p5_tests` self-gate via their own
+// `#![cfg(test)]`. `allow(dead_code)` covers the test-only setup helpers that the
+// production loop never calls.
 #![allow(dead_code)]
 
 use crate::alloc_prelude::*;
@@ -127,10 +114,9 @@ pub const MOVE_EFFECT_ID_BASE: u32 = 0x30_000;
 //    volatile for the crit `/4` bug, exactly like the stack_parity POC.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The game-supplied typed per-effect-state enum for the P1 stack path. Minimal:
-/// only the Focus-Energy marker the crit pipeline reads. Richer volatiles (the
-/// B/C tiers) land in later phases — adding them here keeps `dotzuki-engine` 100%
-/// game-agnostic (the engine treats `EffectStateKind` opaquely).
+/// The game-supplied typed per-effect-state enum for the stack path: every Gen-1
+/// volatile, lock-in and per-turn receipt lives here (keeping `dotzuki-engine`
+/// 100% game-agnostic — the engine treats `EffectStateKind` opaquely).
 #[derive(Clone, Debug, PartialEq)]
 #[allow(dead_code)]
 pub enum PokeVolatile {
@@ -217,8 +203,8 @@ pub enum PokeVolatile {
     /// The action-selection veto blocks the disabled slot until the counter hits 0.
     Disable { slot: u8, turns: u8 },
 
-    /// **Per-turn damage-taken scratch** — the cross-action read home for Counter
-    /// (and, later, Bide) resolving the design §9 open question. NOT backed by any
+    /// **Per-turn damage-taken scratch** — the cross-action read home for Counter,
+    /// resolving the design §9 open question. NOT backed by any
     /// legacy status bit: it is created fresh inside a SINGLE turn's arena by
     /// [`record_damage_taken`] and dropped at write-back (`apply_engine_to_legacy`'s
     /// `_ => {}` catch-all), so it never persists across turns and needs no explicit
@@ -451,10 +437,10 @@ impl EffectProvider for PokeredRules {
     }
 
     /// Cross-turn action override (the multi-turn lock-in seam). A live volatile
-    /// recorded on a PRIOR turn hijacks this turn's chosen action. Currently: a
-    /// `Recharge` volatile (Hyper Beam) forces `Nothing` — the mon skips this turn.
-    /// The engine names no Pokémon volatile; it only swaps one `BattleAction` for
-    /// another. Charge (Fly/Dig) and lock-in (Thrash) will extend this match.
+    /// recorded on a PRIOR turn hijacks this turn's chosen action: `Recharge`
+    /// (Hyper Beam) forces `Nothing`; Trapping, Charging (Fly/Dig/…), LockedMove
+    /// (Thrash/Petal Dance), Rage and Bide re-issue their move. The engine names no
+    /// Pokémon volatile; it only swaps one `BattleAction` for another.
     fn forced_action(
         &self,
         effects: &[EffectState<Self>],
@@ -547,9 +533,9 @@ impl PokeredBindings {
     }
 
     /// Map an interned status index ([`status_index_of`] order) ↔ pokered
-    /// `LegacyStatus`. P2 expresses only the simple, duration-less non-volatile
-    /// statuses (Poison/Burn/Freeze/Paralysis). Sleep is DEFERRED (it carries a
-    /// `(rng&7).max(1)` turn count — needs the `StatusWithDuration` op, not P2).
+    /// `LegacyStatus` for the duration-less statuses (Poison/Burn/Freeze/
+    /// Paralysis). Sleep is NOT mapped here: it carries a turn count, so it is set
+    /// only through `set_status_with_amount` ([`SLEEP_STATUS_INDEX`]).
     fn status_for_index(idx: usize) -> Option<LegacyStatus> {
         Some(match idx {
             0 => LegacyStatus::Poison,
@@ -762,9 +748,8 @@ impl RuleBindings<PokeredRules> for PokeredBindings {
         mt == t1 || mt == t2
     }
 
-    /// `TargetHasStatus` — the Dream Eater sleep gate. P2 maps only the simple
-    /// statuses; Sleep is deferred (so a `TargetHasStatus("sleep")` would need the
-    /// deferred sleep mapping). Pure read.
+    /// `TargetHasStatus` — the Dream Eater sleep gate. Sleep matches any
+    /// `Sleep(_)` turn count; other statuses match exactly. Pure read.
     fn has_status(&self, b: &EngineBattler<PokeredRules>, status_index: usize) -> bool {
         if status_index == SLEEP_STATUS_INDEX {
             // Sleep carries a turn count, so match ANY Sleep(_) (the Dream Eater
@@ -784,11 +769,9 @@ impl RuleBindings<PokeredRules> for PokeredBindings {
     }
 
     /// `battler_level` (P3): the per-battler level the
-    /// level-based `SetDamage` sources (Seismic Toss / Night Shade / Psywave) read.
-    /// The engine [`BattlerState`] carries no level field (the engine is
-    /// level-agnostic), so the harness records each species' level in a thread-local
-    /// (`set_level`); we look it up by species here. Defaults to 50 (the P1/P2
-    /// fixed level) when the harness set nothing. Pure read; no entropy.
+    /// level-based `SetDamage` sources (Seismic Toss / Night Shade / Psywave) read,
+    /// taken from `BattlerState::level` (the production adapter sets it from the
+    /// legacy `Pokemon.level`). Pure read; no entropy.
     fn battler_level(&self, b: &EngineBattler<PokeredRules>) -> u16 {
         b.level as u16
     }
@@ -797,8 +780,7 @@ impl RuleBindings<PokeredRules> for PokeredBindings {
     /// real Gen-1 super-effective / resisted / STAB numbers come out of
     /// `calculate_damage` (folded into `ctx.mv.damage` before the `Effectiveness`
     /// event). `ApplyTypeChart` therefore resolves `(1,1)` here — re-applying the
-    /// chart would double-count. (When P-later moves a chart relation INTO the
-    /// data layer, this returns the compiled `chart_mult`; for P1 it is `(1,1)`.)
+    /// chart would double-count.
     fn type_chart_mult(
         &self,
         _ctx: &BattleCtx<'_, PokeredRules>,
@@ -809,16 +791,14 @@ impl RuleBindings<PokeredRules> for PokeredBindings {
     }
 }
 
-/// status-name → pokered status index (the closed status vocabulary the loader
-/// validates `InflictStatus` / `TargetHasStatus` against; P2 side-status +
-/// primary-status). Order MUST match [`PokeredBindings::status_for_index`]. Sleep
-/// is DEFERRED (needs the `StatusWithDuration` op for its turn count), so no
-/// `"sleep"` name is bound here.
 /// Interned index of the Sleep status. Sleep carries a turn count, so it is set
 /// ONLY through [`RuleBindings::set_status_with_amount`] (never the plain
 /// `set_status`); `status_for_index` deliberately returns `None` for it.
 pub const SLEEP_STATUS_INDEX: usize = 4;
 
+/// status-name → pokered status index (the closed status vocabulary the loader
+/// validates `InflictStatus` / `TargetHasStatus` against). Order MUST match
+/// [`PokeredBindings::status_for_index`]; `"sleep"` maps to [`SLEEP_STATUS_INDEX`].
 pub fn status_index_of(name: &str) -> Option<usize> {
     Some(match name {
         "poison" => 0,
@@ -1423,9 +1403,10 @@ fn source_effect_is(source_effect: EffectId, source_id: &str) -> bool {
 }
 
 thread_local! {
-    /// Per-species level the P3 `battler_level` binding reads (level-based
-    /// `SetDamage`). The harness records each species' level;
-    /// an unrecorded species defaults to 50 (the P1/P2 fixed level). Keyed by
+    /// Per-species level table for the harness scenarios and the P5 native
+    /// PayDay handler ([`level_for_species_pub`]). `battler_level` reads
+    /// `BattlerState::level` instead. An unrecorded species defaults to 50 (the
+    /// P1/P2 fixed level). Keyed by
     /// species so the player and opponent can differ when they use distinct species
     /// (the OHKO / Seismic Toss differential scenarios). Thread-local so the
     /// parallel test harness stays isolated.
@@ -3643,11 +3624,7 @@ fn battler<'a>(state: &'a EngineState<PokeredRules>, who: BattlerRef) -> &'a Eng
     }
 }
 
-/// The mover's level. The harness stores level 50 in the stat block via a
-/// dedicated key absent from `StatIndex`; we store it as `max_hp`-adjacent? No —
-/// the engine `BattlerState` has no level field, so the harness sets a Level via
-/// a stat key. We use a fixed 50 (every P1 scenario is level 50, matching the
-/// stack_parity POC) read defensively.
+/// The mover's level, read from `BattlerState::level`.
 fn level_of(b: &EngineBattler<PokeredRules>) -> u8 {
     // The battler's real level (defaults to 50 via `BattlerState::new`, so the
     // existing level-50 differential scenarios are unchanged; the production

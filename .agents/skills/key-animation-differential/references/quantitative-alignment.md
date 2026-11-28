@@ -65,7 +65,7 @@
 
 ## 工具
 
-`scripts/compare_sequences.py` 对两个语义窗口执行：
+`.agents/skills/key-animation-differential/scripts/compare_sequences.py` 对两个语义窗口执行：
 
 - 连续帧检查；
 - 原始时长比较；
@@ -80,7 +80,7 @@ python3 -m venv /tmp/key-animation-venv
 /tmp/key-animation-venv/bin/pip install Pillow
 ```
 
-示例（Route 1 向下跳台阶）：
+示例（Route 1 向下跳台阶，窗口取自修复前的录像）：
 
 ```bash
 /tmp/key-animation-venv/bin/python \
@@ -92,4 +92,4 @@ python3 -m venv /tmp/key-animation-venv
   --diagnostic-image "$OUT/ledge-raw-time.png" --strict
 ```
 
-本次已知录像在这个窗口下得到：reference 40 帧、current 17 帧；两侧背景总位移都是 32px，但 reference 分 16 次每次 2px，current 在落地时一次跳 32px。因此台阶动效必须判 `FAIL`。
+修复前的录像在这个窗口下得到：reference 40 帧、current 17 帧；两侧背景总位移都是 32px，但 reference 分 16 次每次 2px，current 在落地时一次跳 32px，因此当时判 `FAIL`。这说明总位移相同不能代替逐帧分布比较。修复后的复测结果见 `docs/screenshots/key-animation-fixes/ledge-sequence-comparison.json` 与 `post-fix-summary.json`。
