@@ -40,6 +40,11 @@ pub(super) struct PostCaptureFlow {
 }
 
 impl PostCaptureFlow {
+    #[cfg(feature = "debug-server")]
+    pub(super) fn is_flashing(&self) -> bool {
+        self.flash_frames > 0
+    }
+
     fn new(
         receipt: CapturedMonReceipt,
         met_bill: bool,

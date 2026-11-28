@@ -31,6 +31,7 @@ jobs:
       pokered-layout-preview: ${{ steps.filter.outputs.pokered-layout-preview }}
       scene_apply: ${{ steps.filter.outputs.scene_apply }}
       pokered-editor: ${{ steps.filter.outputs.pokered-editor }}
+      e2e-regression: ${{ steps.filter.outputs.e2e-regression }}
       changes-list: ${{ steps.build-changes-list.outputs.list }}
     steps:
       - uses: actions/checkout@v4
@@ -132,6 +133,17 @@ jobs:
               - 'crates/scene_apply/**'
             pokered-editor:
               - 'tools/pokered-editor/**'
+            e2e-regression:
+              - '.github/workflows/main.yml'
+              - 'Cargo.lock'
+              - 'Cargo.toml'
+              - 'crates/pokered-data/**'
+              - 'crates/pokered-core/**'
+              - 'crates/pokered-renderer/**'
+              - 'crates/pokered-ui/**'
+              - 'crates/pokered-app/**'
+              - 'crates/pokered-debug-server/**'
+              - 'scripts/**'
       - name: Build changes list
         id: build-changes-list
         run: |
@@ -298,6 +310,105 @@ jobs:
       - name: Build targeted package
         if: ${{ steps.changes-check.outputs.has-changes == 'true' && matrix.target }}
         run: cargo build -p ${{ matrix.package }} --target ${{ matrix.target }}
+
+  e2e-regression:
+    needs: [detect-changes]
+    if: ${{ needs.detect-changes.outputs.e2e-regression == 'true' }}
+    permissions:
+      contents: read
+    name: Thematic & BDD E2E Regressions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify .scene English text byte-for-byte
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            BASE="HEAD~1"
+          else
+            BASE="HEAD"
+          fi
+          python3 scripts/verify_scene_translations.py --base "$BASE"
+
+      - name: Run Python driver & visual-check unit tests
+        run: |
+          export TMPDIR="$RUNNER_TEMP/py-tmp"
+          mkdir -p "$TMPDIR"
+          PYTHONPATH=scripts python3 -m unittest \
+            test_visual_check \
+            test_playthrough_navigation \
+            test_playthrough_recovery \
+            test_playthrough_interactions \
+            test_playthrough_start_menu \
+            test_playthrough_failure_artifacts \
+            test_save_builder_dex \
+            test_save_builder_items
+
+      - name: Fetch gfx assets
+        run: ./scripts/fetch-gfx.sh
+
+      - name: Install system dependencies
+        timeout-minutes: 5
+        run: |
+          packages=(
+            build-essential pkg-config libxkbcommon-dev libwayland-dev
+            libx11-dev libxrandr-dev libxi-dev libxcursor-dev
+            libvulkan-dev libasound2-dev libudev-dev
+          )
+          missing=()
+          for package in "${packages[@]}"; do
+            if [[ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" != installed ]]; then
+              missing+=("$package")
+            fi
+          done
+          if ((${#missing[@]} == 0)); then
+            echo 'All required system dependencies are already installed'
+            exit 0
+          fi
+          printf 'Missing system dependencies: %s\n' "${missing[*]}"
+          sudo rm -f /etc/apt/sources.list.d/azure-cli.* /etc/apt/sources.list.d/microsoft-prod.*
+          apt_options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo apt-get "${apt_options[@]}" update -o APT::Update::Error-Mode=any
+          sudo apt-get "${apt_options[@]}" install -yq "${packages[@]}"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry & build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: e2e-debug-server
+
+      - name: Build debug-server binary & run visual cache regressions
+        run: |
+          export TMPDIR="$RUNNER_TEMP/test-tmp"
+          mkdir -p "$TMPDIR"
+          cargo test -p pokered-debug-server
+          cargo build --bin pokered-app --features debug-server
+          cargo test -p pokered-app --features debug-server \
+            --test visual_verify_pc_and_overflow \
+            --test visual_verify_zh_pinyin_flow \
+            --test visual_verify_evolution_and_safari \
+            --test visual_verify_dark_flash_and_fishing
+
+      - name: Run BDD acceptance specs
+        timeout-minutes: 15
+        run: |
+          export TMPDIR="$RUNNER_TEMP/test-tmp"
+          mkdir -p "$TMPDIR"
+          python3 scripts/bdd.py
+
+      - name: Run seeded & thematic E2E scenarios
+        timeout-minutes: 25
+        run: |
+          export TMPDIR="$RUNNER_TEMP/test-tmp"
+          mkdir -p "$TMPDIR"
+          python3 scripts/scenarios.py --skip s12,s13,s14,s15,s16
 
   coverage:
     permissions:

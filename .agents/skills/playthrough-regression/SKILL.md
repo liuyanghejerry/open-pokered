@@ -112,6 +112,13 @@ python3 scripts/scenarios.py --skip s05      # all but the RNG-heavy one
 | s14-sidequest-bike-rods-aides | Fan Club Bike Voucher → Bicycle (mount/dismount), Old/Good/Super Rods, Oak's 3 Aides (`HM05`, `Itemfinder`, `Exp. All`) |
 | s15-sidequest-celadon-saffron | Celadon Eevee + 151 Diploma, Coin Case, Game Corner coins & Prize Room Abra, Route 16 Snorlax, Saffron Copycat `TM31` |
 | s16-sidequest-trades-daycare-rater | Vermilion Trade (`DUX`), Route 5 Daycare (HM guard, step EXP & fee), Lavender Name Rater (OT protection & rename) |
+| s17-pc-storage-overflow | Full-party (6/6) capture overflow to Box 1, full-box (20/20) ball-throw block, Item PC & Bill's PC deposit/withdraw/release/last-mon guard, `CHANGE BOX` mandatory auto-save + separate-process `CONTINUE` + rendered frame checks |
+| s18-zh-pinyin-and-continue | `Lang::Zh` (`中文`) selection → Chinese Oak speech → Pinyin IME (`SELECT` toggle, syllable input & candidate bar `'小红'`/`'小绿'`) → Chinese NPC dialogue & `['是','否']` choice → `START -> 保存` + separate-process `CONTINUE` + rendered glyph checks |
+| s19-evolution-cancel-and-stones | Rare Candy Lv15→16 `B`-button evolution cancel → Lv16→17 re-trigger into `Ivysaur` → `WaterStone` on `Eevee` into `Vaporeon` (verifying `B` cannot cancel stone evolution) + portrait visual diffs |
+| s20-safari-zone-hunt | Safari Zone ¥500 fee & 30-ball/500-step init → Safari 2×2 `BALL/BAIT/ROCK/RUN` capture & HUD visual diff vs normal wild battle → `"Leaving early?"` `NO`/`YES` + `< ¥500` gate refusal |
+| s21-fishing-flash-field-items-moves | `OldRod` fishing anim & `Magikarp` Lv5 bite, `Exp. All` bench EXP, field `Softboiled`, `Itemfinder` (`Nope!` / `Yes!` / post-pickup `Nope!`), `Teleport`, `RockTunnel1F` dark cave → `HM05 Flash` luminance brightening + `Dig` escape |
+| s22-blackout-money-and-hof-rematch | Non-zero money whiteout halving (`5432 -> 2716`) to `last_blackout_map`, plus Champion rematch → 2nd Hall of Fame & credits autosave → separate-process `CONTINUE` → `#MON LEAGUE` PC multi-team viewer visual diff |
+| s23-slots-and-obedience | Game Corner slot machine bet/spin/3-reel stop & coin balance settlement (with reel visual diffs) + 0-badge traded Lv100 disobedience vs Earth Badge full obedience |
 
 Engine quirks the scenarios encode (same contract as the milestone
 comments — don't weaken them without an engine change):
@@ -121,8 +128,8 @@ comments — don't weaken them without an engine change):
   `up+left`/`down+right`).
 - **A catch parks the dex-registration screen** over the overworld;
   dismiss with b/a taps before asserting `screen=overworld`.
-- **New games start at ¥0** in this engine, so the blackout money
-  penalty is not assertable headless yet.
+- **New games start at ¥0**, whereas constructed saves (`SaveBuilder.money(...)`)
+  exercise non-zero blackout halving (`s22` and `features/field_and_blackout.feature`).
 - **Whiteout lands on PalletTown (5,6)** — the home fly point — not the
   bedroom.
 - `battle_bag` exposes the battle bag cursor and entries; the late-game

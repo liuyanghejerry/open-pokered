@@ -497,6 +497,55 @@ def s16_sidequest_trades_daycare_rater():
     s16_trades_daycare_rater()
 
 
+@scenario("s17-pc-storage-overflow",
+          "full-party catch → Box 1 overflow & full-box ball block → Item PC + Bill's PC deposit/withdraw/release/ChangeBox auto-save + CONTINUE")
+def s17_pc_storage_overflow():
+    from thematic_regressions import s17_pc_storage_overflow
+    s17_pc_storage_overflow()
+
+
+@scenario("s18-zh-pinyin-and-continue",
+          "Chinese LanguageSelect → Pinyin IME ('小红'/'小绿') → Chinese dialogue & 是/否 starter choice → START SAVE + separate-process CONTINUE")
+def s18_zh_pinyin_and_continue():
+    from thematic_regressions import s18_zh_pinyin_and_continue
+    s18_zh_pinyin_and_continue()
+
+
+@scenario("s19-evolution-cancel-and-stones",
+          "Rare Candy Lv16 B-cancel → Lv17 re-trigger into Ivysaur → Water Stone Eevee into Vaporeon (ignores B) + visual checks")
+def s19_evolution_cancel_and_stones():
+    from thematic_regressions import s19_evolution_cancel_and_stones
+    s19_evolution_cancel_and_stones()
+
+
+@scenario("s20-safari-zone-hunt",
+          "Safari Zone ¥500 entry → Bait/Ball 2x2 battle capture & HUD visual diff → Leaving early NO/YES + low-money gate refusal")
+def s20_safari_zone_hunt():
+    from thematic_regressions import s20_safari_zone_hunt
+    s20_safari_zone_hunt()
+
+
+@scenario("s21-fishing-flash-field-items-moves",
+          "OldRod fishing Magikarp + Exp.All bench EXP + Softboiled + Teleport + Itemfinder + RockTunnel HM05 Flash brightening & Dig")
+def s21_fishing_flash_field_items_moves():
+    from thematic_regressions import s21_fishing_flash_field_items_moves
+    s21_fishing_flash_field_items_moves()
+
+
+@scenario("s22-blackout-money-and-hof-rematch",
+          "non-zero money whiteout halving + Champion rematch → 2nd Hall of Fame & credits autosave → CONTINUE + League PC multi-team viewer")
+def s22_blackout_money_and_hof_rematch():
+    from thematic_regressions import s22_blackout_money_and_hof_rematch
+    s22_blackout_money_and_hof_rematch()
+
+
+@scenario("s23-slots-and-obedience",
+          "Game Corner slot machine bet/spin/3-reel stop & coin settlement + 0-badge traded Lv100 disobedience vs Earth Badge obedience")
+def s23_slots_and_obedience():
+    from thematic_regressions import s23_slots_and_obedience
+    s23_slots_and_obedience()
+
+
 # ── runner ──────────────────────────────────────────────────────────────
 def main():
     ap = argparse.ArgumentParser()

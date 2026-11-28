@@ -167,6 +167,33 @@ def _(ctx, species, level):
     ctx.builder.party_add(species, int(level))
 
 
+@given(r"the save has an? (?P<species>[A-Za-z]+) at level (?P<level>\d+) knowing (?P<m1>[A-Za-z]+) and (?P<m2>[A-Za-z]+)")
+def _(ctx, species, level, m1, m2):
+    ctx.builder.party_add(species, int(level), moves=[m1, m2, "None", "None"])
+
+
+@given(r"the save has all 8 badges")
+def _(ctx):
+    ctx.builder.badges(0xFF)
+
+
+@given(r"the save has last blackout map (?P<map_name>[A-Za-z0-9]+)")
+def _(ctx, map_name):
+    ctx.builder.last_blackout_map(map_name)
+
+
+@given(r"the save has (?P<count>\d+) party Pok[eé]mon of (?P<species>[A-Za-z]+) at level (?P<level>\d+)")
+def _(ctx, count, species, level):
+    for _ in range(int(count)):
+        ctx.builder.party_add(species, int(level))
+
+
+@given(r"the save has (?P<count>\d+) boxed (?P<species>[A-Za-z]+) at level (?P<level>\d+)")
+def _(ctx, count, species, level):
+    for _ in range(int(count)):
+        ctx.builder.box_add(species, int(level))
+
+
 @given(r"the save has (?P<amount>\d+) money")
 def _(ctx, amount):
     ctx.builder.money(int(amount))
@@ -226,6 +253,93 @@ def _(ctx):
 def _(ctx, max_balls):
     throw_balls_until_caught(ctx.g(), max_balls)
     dismiss_dex_screen(ctx.g())
+
+
+@when(r"the player uses MASTER BALL from the battle bag")
+def _(ctx):
+    g = ctx.g()
+    for _ in range(40):
+        st = g.st()
+        if st["screen"] != "battle":
+            break
+        ph = st["battle_phase"]
+        if ph == "PlayerMenu":
+            g.d.drive(["down", "left"], frames=10)
+            g.tap("a", 6)
+        elif ph == "BagSelect":
+            g.tap("a", 6)
+        else:
+            g.tap("a", 10)
+        g.step(8)
+    dismiss_dex_screen(g)
+
+
+@when(r"the player attempts to use MASTER BALL on a full box and runs")
+def _(ctx):
+    g = ctx.g()
+    for _ in range(30):
+        if g.st()["battle_phase"] == "PlayerMenu":
+            break
+        g.tap("a", 8)
+    g.d.drive(["down", "left"], frames=10)
+    g.tap("a", 6)
+    g.wait("battle_phase=BagSelect", 180)
+    g.tap("a", 6)
+    g.step(18)
+    assert "full" in (g.st().get("battle_message") or "").lower(), g.st()
+    for _ in range(25):
+        ph = g.st()["battle_phase"]
+        if ph == "PlayerMenu":
+            break
+        g.tap("b" if ph == "BagSelect" else "a", 8)
+    g.battle_loop(prefer="run")
+    g.wait("not_battle", 1200)
+
+
+@when(r"the player attempts to deposit from Bill's PC")
+def _(ctx):
+    from thematic_regressions import (
+        pc_exit_to_overworld,
+        pc_open_center,
+        pc_select_bills,
+        pc_select_main,
+    )
+    g = ctx.g()
+    pc_open_center(g)
+    pc_select_main(g, "BillsPc")
+    pc_select_bills(g, 1)  # Deposit -> refused when party has 1 mon
+    assert g.st()["pc_phase"] == "BillsMenu", g.st()
+    pc_exit_to_overworld(g)
+
+
+@when(r"the player uses RARE CANDY on party slot (?P<slot>\d+) and cancels evolution with B")
+def _(ctx, slot):
+    from thematic_regressions import trigger_candy_evolution
+    trigger_candy_evolution(ctx.g(), party_index=int(slot), cancel=True)
+
+
+@when(r"the player uses RARE CANDY on party slot (?P<slot>\d+) and lets evolution finish")
+def _(ctx, slot):
+    from thematic_regressions import trigger_candy_evolution
+    trigger_candy_evolution(ctx.g(), party_index=int(slot), cancel=False)
+
+
+@when(r"the player uses (?P<stone>[A-Za-z_ ]+) on party slot (?P<slot>\d+) while pressing B")
+def _(ctx, stone, slot):
+    from thematic_regressions import trigger_stone_evolution
+    trigger_stone_evolution(
+        ctx.g(), _to_debug(stone), party_index=int(slot), press_b_during_morph=True
+    )
+
+
+@when(r"the player uses field move (?P<move_name>[A-Za-z]+)")
+def _(ctx, move_name):
+    from playthrough_late import field_move
+    g = ctx.g()
+    field_move(g, move_name, party_index=0)
+    if move_name in ("Dig", "Teleport"):
+        g.step(80)
+        g.wait("control_ready", 600)
 
 
 @when(r"the whiteout settles")
@@ -407,6 +521,28 @@ def _(ctx, species):
     party = ctx.g().d.cmd(cmd="get_party")["data"]
     assert any(p["species"] == species for p in party), \
         [p["species"] for p in party]
+
+
+@then(r"the active PC box has (?P<n>\d+) Pok[eé]mon")
+def _(ctx, n):
+    pc = ctx.g().d.cmd(cmd="get_pc")["data"]
+    assert pc["current_box_count"] == int(n), pc
+
+
+@then(r"the active PC box contains (?P<species>[A-Za-z]+)")
+def _(ctx, species):
+    pc = ctx.g().d.cmd(cmd="get_pc")["data"]
+    assert any(m["species"] == species for m in pc["current_box"]), pc["current_box"]
+
+
+@then(r"the cave is dark")
+def _(ctx):
+    assert ctx.g().st()["dark_cave"] is True, ctx.g().st()
+
+
+@then(r"the cave is lit")
+def _(ctx):
+    assert ctx.g().st()["dark_cave"] is False, ctx.g().st()
 
 
 @then(r"the party is fully healed")

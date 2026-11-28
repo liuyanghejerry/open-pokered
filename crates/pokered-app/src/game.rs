@@ -7512,6 +7512,126 @@ impl PokemonGame {
             _ => serde_json::Value::Null,
         };
         snapshot["field_flash"] = self.debug_field_flash().unwrap_or(serde_json::Value::Null);
+        snapshot["language"] = serde_json::json!(match self.state.config.language {
+            pokered_core::game_state::Lang::En => "en",
+            pokered_core::game_state::Lang::Zh => "zh",
+        });
+        snapshot["rival_name"] = serde_json::json!(self.rival_name.clone());
+        snapshot["oak_phase"] = serde_json::json!(
+            matches!(self.state.screen, GameScreen::OakSpeech)
+                .then(|| format!("{:?}", self.oak_speech.phase))
+        );
+        let active_naming = if matches!(self.state.screen, GameScreen::OakSpeech) {
+            self.oak_speech
+                .naming_screen
+                .as_ref()
+                .map(|ns| (ns, self.oak_speech.is_flashing()))
+        } else if let Some(flow) = self.post_capture_flow.as_ref().filter(|f| f.naming.is_some()) {
+            flow.naming.as_ref().map(|ns| (ns, flow.is_flashing()))
+        } else {
+            self.overworld
+                .pending_naming_screen
+                .as_ref()
+                .map(|ns| (ns, self.overworld.naming_flash_frames > 0))
+        };
+        snapshot["naming"] = active_naming
+            .map(|(ns, flashing)| {
+                serde_json::json!({
+                    "screen_type": format!("{:?}", ns.screen_type()),
+                    "input_mode": format!("{:?}", ns.input_mode),
+                    "name": ns.name(),
+                    "used_units": ns.used_units(),
+                    "max_length": ns.max_length(),
+                    "cursor_row": ns.cursor_row(),
+                    "cursor_col": ns.cursor_col(),
+                    "lowercase": ns.is_lowercase(),
+                    "pinyin_buf": ns.pinyin_buf,
+                    "pinyin_candidates": ns.pinyin_candidates.iter().map(|c| c.to_string()).collect::<Vec<_>>(),
+                    "flashing": flashing,
+                })
+            })
+            .unwrap_or(serde_json::Value::Null);
+        snapshot["evolution"] = self
+            .evolution_anim
+            .as_ref()
+            .map(|anim| {
+                let text = anim.text_lines();
+                serde_json::json!({
+                    "phase": format!("{:?}", anim.phase()),
+                    "cancel_window_open": anim.cancel_window_open(),
+                    "from_species": anim.current().map(|c| format!("{:?}", c.from)),
+                    "to_species": anim.current().map(|c| format!("{:?}", c.to)),
+                    "forced": anim.current().map(|c| c.force),
+                    "visible_species": anim.visible_species().map(|s| format!("{s:?}")),
+                    "text_lines": text.map(|(l1, l2)| vec![l1, l2]),
+                    "awaiting_learning": anim.awaiting_learning(),
+                })
+            })
+            .unwrap_or(serde_json::Value::Null);
+        snapshot["safari"] = serde_json::json!({
+            "active": self.overworld.is_safari_game_active(),
+            "steps": self.overworld.safari_steps_remaining(),
+            "balls": self.overworld.safari_balls_remaining(),
+            "in_safari_battle": matches!(self.state.screen, GameScreen::Battle) && self.battle.is_safari,
+            "menu_row": self.battle.safari_menu.row(),
+            "menu_col": self.battle.safari_menu.col(),
+            "menu_action": format!("{:?}", self.battle.safari_menu.current_action()),
+        });
+        snapshot["dark_cave"] = serde_json::json!(self.overworld.dark_cave.is_dark());
+        snapshot["last_blackout_map"] = serde_json::json!(
+            pokered_data::maps::MapId::from_u8(self.save_data.game_data.last_blackout_map)
+                .map(|m| format!("{m:?}"))
+        );
+        snapshot["slots"] = self
+            .slots_screen
+            .as_ref()
+            .map(|sl| {
+                serde_json::json!({
+                    "phase": format!("{:?}", sl.phase),
+                    "coins": sl.coins,
+                    "bet": sl.bet,
+                    "reels_stopped": sl.reels_stopped,
+                    "last_payout": sl.last_payout,
+                })
+            })
+            .unwrap_or(serde_json::Value::Null);
+        snapshot["pc_detail"] = self
+            .pc_screen
+            .as_ref()
+            .map(|pc| {
+                serde_json::json!({
+                    "phase": format!("{:?}", pc.phase()),
+                    "entry": format!("{:?}", pc.entry()),
+                    "main_cursor": pc.main_menu().cursor(),
+                    "main_targets": pc.main_menu().items().iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(),
+                    "bills_cursor": pc.bills_menu().cursor(),
+                    "players_cursor": pc.players_menu().cursor(),
+                    "mon_mode": format!("{:?}", pc.mon_mode()),
+                    "mon_cursor": pc.mon_cursor(),
+                    "mon_action_cursor": pc.mon_action_cursor(),
+                    "box_cursor": pc.box_cursor(),
+                    "yes_selected": pc.yes_selected(),
+                    "item_mode": format!("{:?}", pc.item_mode()),
+                    "item_cursor": pc.item_list_cursor(),
+                    "item_scroll": pc.item_list_scroll(),
+                    "item_qty": pc.item_qty(),
+                    "waiting_for_sound": pc.waiting_for_sound(),
+                    "message_lines": pc.message_lines(),
+                    "league_hof": pc.league_hof_mon().map(|(team_no, mon)| {
+                        let (team_idx, mon_idx) = pc.league_hof_progress();
+                        serde_json::json!({
+                            "team_no": team_no,
+                            "species": format!("{:?}", mon.species),
+                            "level": mon.level,
+                            "nickname": mon.nickname,
+                            "team_index": team_idx,
+                            "mon_index": mon_idx,
+                            "loading": pc.league_hof_loading(),
+                        })
+                    }),
+                })
+            })
+            .unwrap_or(serde_json::Value::Null);
         snapshot["source_audio_work"] = match self.source_audio_work {
             Some((frame, Ok(work))) => serde_json::json!({"host_frame":frame,"supported":true,"tcycles":work.cycles}),
             Some((frame, Err(error))) => serde_json::json!({"host_frame":frame,"supported":false,"error":format!("{error:?}")}),
@@ -7674,6 +7794,14 @@ impl PokemonGame {
                     format!("{:?}", self.battle.phase) == name
                 } else if let Some(name) = other.strip_prefix("script_effect=") {
                     self.overworld.active_script_effect_label().as_deref() == Some(name)
+                } else if let Some(name) = other.strip_prefix("pc_phase=") {
+                    self.pc_screen
+                        .as_ref()
+                        .is_some_and(|pc| format!("{:?}", pc.phase()) == name)
+                } else if let Some(name) = other.strip_prefix("evolution_phase=") {
+                    self.evolution_anim
+                        .as_ref()
+                        .is_some_and(|anim| format!("{:?}", anim.phase()) == name)
                 } else {
                     false
                 }
@@ -7699,6 +7827,8 @@ impl PokemonGame {
         ) || condition.starts_with("screen=")
             || condition.starts_with("battle_phase=")
             || condition.starts_with("script_effect=")
+            || condition.starts_with("pc_phase=")
+            || condition.starts_with("evolution_phase=")
     }
 
     #[cfg(feature = "debug-server")]
@@ -8141,18 +8271,99 @@ impl PokemonGame {
                     .to_vec()
                     .iter()
                     .map(|p| {
+                        let mut name_buf = [0u8; pokered_core::battle::state::NAME_TEXT_BUF];
+                        let nickname = p
+                            .has_nickname()
+                            .then(|| p.display_name(&mut name_buf).to_string());
                         serde_json::json!({
                             "species": format!("{:?}", p.species),
+                            "nickname": nickname,
                             "level": p.level,
                             "experience": p.total_exp,
                             "current_hp": p.hp,
                             "max_hp": p.max_hp,
                             "status": format!("{:?}", p.status),
+                            "ot_id": p.ot_id,
+                            "is_traded": p.is_traded,
                             "moves": p.moves.iter().map(|m| format!("{:?}", m)).collect::<Vec<_>>(),
                         })
                     })
                     .collect();
                 DebugResponse::ok_with_data(serde_json::json!(party))
+            }
+            DebugCommand::Game(GameDebugCommand::GetPc) => {
+                let cur_idx = self.save_data.pc_storage.current_box_index();
+                // While PcScreen is open, mutations happen directly on `pc_storage`;
+                // otherwise `current_box` is the authoritative active box buffer.
+                let active_box = if self.pc_screen.is_some() {
+                    self.save_data.pc_storage.current_box()
+                } else {
+                    &self.save_data.current_box
+                };
+                let serialize_box_mons = |b: &pokered_core::pokemon::pc_box::PcBox| {
+                    b.iter()
+                        .map(|m| {
+                            let mut name_buf = [0u8; pokered_core::battle::state::NAME_TEXT_BUF];
+                            let nickname = m
+                                .has_nickname()
+                                .then(|| m.display_name(&mut name_buf).to_string());
+                            serde_json::json!({
+                                "species": format!("{:?}", m.species),
+                                "nickname": nickname,
+                                "level": m.level,
+                                "hp": m.hp,
+                                "max_hp": m.max_hp,
+                                "status": format!("{:?}", m.status),
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let box_counts: Vec<usize> = (0..pokered_core::pokemon::pc_box::NUM_BOXES)
+                    .map(|idx| {
+                        if idx == cur_idx && self.pc_screen.is_none() {
+                            self.save_data.current_box.count()
+                        } else {
+                            self.save_data
+                                .pc_storage
+                                .get_box(idx)
+                                .map_or(0, |b| b.count())
+                        }
+                    })
+                    .collect();
+                let pc_items: Vec<serde_json::Value> = self
+                    .save_data
+                    .game_data
+                    .pc_items
+                    .items()
+                    .iter()
+                    .map(|(id, qty)| {
+                        serde_json::json!({
+                            "item": format!("{:?}", id),
+                            "qty": qty,
+                        })
+                    })
+                    .collect();
+                let hof_teams: Vec<serde_json::Value> = hof_team_records(&self.save_data)
+                    .iter()
+                    .map(|t| {
+                        serde_json::json!({
+                            "team_no": t.team_no,
+                            "mons": t.mons.iter().map(|m| serde_json::json!({
+                                "species": format!("{:?}", m.species),
+                                "level": m.level,
+                                "nickname": m.nickname,
+                            })).collect::<Vec<_>>(),
+                        })
+                    })
+                    .collect();
+                DebugResponse::ok_with_data(serde_json::json!({
+                    "current_box_index": cur_idx,
+                    "current_box_count": active_box.count(),
+                    "current_box": serialize_box_mons(active_box),
+                    "box_counts": box_counts,
+                    "pc_items": pc_items,
+                    "hall_of_fame_teams": hof_teams,
+                }))
             }
             DebugCommand::Core(CoreDebugCommand::GetBag) => {
                 let items: Vec<serde_json::Value> = self

@@ -32,6 +32,9 @@ pub enum GameDebugCommand {
     GetMap,
     /// Get the player's party Pokémon data.
     GetParty,
+    /// Read the player's PC item storage, active Pokémon box, all 12 box
+    /// counts, and recorded Hall of Fame teams. Purely observational.
+    GetPc,
     /// Export a bootable SaveData JSON fixture with the live map, position,
     /// names and persisted flags. Does not advance frames, consume inputs,
     /// modify the session or write SRAM. This is persistent game data,
@@ -225,6 +228,13 @@ mod tests {
 
         let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"get_party"}"#).unwrap();
         assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::GetParty)));
+
+        let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"get_pc"}"#).unwrap();
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::GetPc)));
+        assert_eq!(
+            serde_json::to_string(&cmd).unwrap(),
+            r#"{"cmd":"get_pc"}"#
+        );
 
         let cmd: DebugCommand =
             serde_json::from_str(r#"{"cmd":"give_pokemon","species":"Pikachu","level":5}"#)
