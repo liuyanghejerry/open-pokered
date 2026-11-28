@@ -377,17 +377,116 @@ class SaveBuilder:
         self.data = copy.deepcopy(SaveBuilder._tpl)
         self.template = SaveBuilder._tpl
 
-    # ── party ──
-    def party_add(self, species, level, moves=None, dv_bytes=(0x9A, 0x78)):
+    # ── party & PC storage ──
+    def party_add(self, species, level, moves=None, dv_bytes=(0x9A, 0x78),
+                  ot_id=None, is_traded=False):
         if len(self.data["party"]) >= 6:
             raise AssertionError("party already has 6 members")
-        self.data["party"].append(
-            make_mon(species, level, moves, dv_bytes))
+        mon = make_mon(species, level, moves, dv_bytes)
+        if ot_id is not None:
+            mon["ot_id"] = ot_id
+        mon["is_traded"] = bool(is_traded)
+        self.data["party"].append(mon)
+        return self
+
+    def current_box(self, box_index):
+        """Select active PC box (0..11) and keep ``current_box`` synced."""
+        if not 0 <= box_index < 12:
+            raise ValueError(f"box_index {box_index} out of range 0..11")
+        cur = self.data["pc_storage"]["current_box"]
+        self.data["pc_storage"]["boxes"][cur] = copy.deepcopy(
+            self.data["current_box"]
+        )
+        self.data["pc_storage"]["current_box"] = box_index
+        self.data["current_box"] = copy.deepcopy(
+            self.data["pc_storage"]["boxes"][box_index]
+        )
+        self.data["game_data"]["current_box_num"] = (box_index & 0x7F) | 0x80
+        return self
+
+    def box_add(self, species, level, moves=None, box_index=None,
+                dv_bytes=(0x9A, 0x78)):
+        """Append a Pokémon to ``box_index`` (default: active box)."""
+        cur = self.data["pc_storage"]["current_box"]
+        target = cur if box_index is None else box_index
+        if not 0 <= target < 12:
+            raise ValueError(f"box_index {target} out of range 0..11")
+        mon = make_mon(species, level, moves, dv_bytes)
+        if target == cur:
+            if len(self.data["current_box"]) >= 20:
+                raise AssertionError("active PC box already has 20 members")
+            self.data["current_box"].append(mon)
+            self.data["pc_storage"]["boxes"][cur] = copy.deepcopy(
+                self.data["current_box"]
+            )
+        else:
+            box_list = self.data["pc_storage"]["boxes"][target]
+            if len(box_list) >= 20:
+                raise AssertionError(f"PC box {target} already has 20 members")
+            box_list.append(mon)
+        if (self.data["game_data"].get("current_box_num", 0) & 0x80) == 0:
+            self.data["game_data"]["current_box_num"] = (cur & 0x7F) | 0x80
+        return self
+
+    def pc_item(self, item, qty):
+        """Add an item stack to the player's item PC (capacity 50)."""
+        key = item.strip().upper().replace(" ", "").replace("_", "")
+        try:
+            name = item_variants()[key]
+        except KeyError:
+            raise KeyError(f"unknown item {item!r}") from None
+        items = self.data["game_data"]["pc_items"]["items"]
+        for entry in items:
+            if entry[0] == name:
+                entry[1] += qty
+                break
+        else:
+            if len(items) >= 50:
+                raise ValueError("PC item storage has no free slots")
+            items.append([name, qty])
+        return self
+
+    def last_blackout_map(self, map_name):
+        """Set ``wLastBlackoutMap`` (used by whiteout, Dig, and Teleport)."""
+        self.data["game_data"]["last_blackout_map"] = map_id(map_name)
+        return self
+
+    def hall_of_fame_add(self, team_specs):
+        """Append a recorded Hall of Fame team ``[(species, level), ...]``."""
+        team = []
+        for entry in team_specs:
+            sp, lv = entry[0], entry[1]
+            # Empty nickname bytes -> engine falls back to species name, or
+            # encode uppercase ASCII chars (0x80 + ord(c) - ord('A')).
+            nick_str = entry[2] if len(entry) > 2 else sp.upper()
+            nick_bytes = []
+            for ch in nick_str[:10]:
+                if "A" <= ch <= "Z":
+                    nick_bytes.append(0x80 + ord(ch) - ord("A"))
+                elif "a" <= ch <= "z":
+                    nick_bytes.append(0xA0 + ord(ch) - ord("a"))
+                elif "0" <= ch <= "9":
+                    nick_bytes.append(0xF6 + ord(ch) - ord("0"))
+                elif ch == " ":
+                    nick_bytes.append(0x7F)
+            team.append({
+                "species": species_id(sp),
+                "level": int(lv),
+                "nickname": nick_bytes,
+            })
+        self.data["hall_of_fame"].append(team)
+        self.data["game_data"]["num_hof_teams"] = min(
+            255, self.data["game_data"].get("num_hof_teams", 0) + 1
+        )
         return self
 
     # ── world state ──
     def money(self, amount):
         self.data["game_data"]["player_money"] = amount
+        return self
+
+    def coins(self, amount):
+        self.data["game_data"]["player_coins"] = int(amount)
         return self
 
     def badges(self, value):
