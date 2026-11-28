@@ -7578,6 +7578,12 @@ impl PokemonGame {
             "menu_action": format!("{:?}", self.battle.safari_menu.current_action()),
         });
         snapshot["dark_cave"] = serde_json::json!(self.overworld.dark_cave.is_dark());
+        snapshot["strength_active"] = serde_json::json!(self.overworld.strength_active);
+        if self.state.screen == GameScreen::PartyScreen {
+            if let Some(menu) = snapshot.get_mut("field_menu").and_then(|v| v.as_object_mut()) {
+                menu.insert("notice".into(), serde_json::json!(self.party_screen.item_use_notice()));
+            }
+        }
         snapshot["last_blackout_map"] = serde_json::json!(
             pokered_data::maps::MapId::from_u8(self.save_data.game_data.last_blackout_map)
                 .map(|m| format!("{m:?}"))

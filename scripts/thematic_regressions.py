@@ -1622,4 +1622,295 @@ def s23_slots_and_obedience():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# ── s24: Overworld HMs (Cut Tree+Grass, Fly, Surf Mount/Dismount, Strength) & Guards ──
+def try_field_move_refusal(g, move_name, party_index=0):
+    """Select ``move_name`` in START -> Pokemon expecting ``ItemUseNotice`` refusal,
+    capture the refusal string, and close back to overworld."""
+    open_start(g, "Pokemon")
+    for _ in range(8):
+        menu = g.st()["field_menu"]
+        assert menu and menu["kind"] == "party", menu
+        if menu["cursor"] == party_index:
+            break
+        g.tap("down" if menu["cursor"] < party_index else "up", 8)
+    g.tap("a", 8)
+    for _ in range(12):
+        menu = g.st()["field_menu"]
+        target = menu["field_moves"].index(move_name)
+        cur = int(re.search(r"cursor: (\d+)", menu["phase"])[1])
+        if cur == target:
+            g.tap("a", 10)
+            break
+        g.tap("down", 8)
+    else:
+        raise AssertionError(f"field move {move_name} not selected")
+
+    st = g.st()
+    assert st["screen"] == "party", f"expected refusal to keep PartyScreen open, got {st}"
+    phase = st["field_menu"]["phase"]
+    notice = st["field_menu"].get("notice") or ""
+    assert phase.startswith("ItemUseNotice") and notice, (
+        f"expected ItemUseNotice refusal text, got phase={phase!r} notice={notice!r}"
+    )
+    # Acknowledge notice -> Browsing -> B to StartMenu (via native party restore) -> B to Overworld
+    from playthrough_late import wait_for_party_return
+    g.tap("a", 10)
+    g.tap("b", 8)
+    wait_for_party_return(g)
+    g.tap("b", 10)
+    assert g.cutscene()
+    return notice
+
+
+def _fly_with_visual_check(g, destination, party_index, shots_dir=None, prefix="fly"):
+    """Open Fly TownMap picker, optionally compare cursor frames, and fly to ``destination``."""
+    field_move(g, "Fly", party_index=party_index)
+    img_first = None
+    first_map = None
+    for step_i in range(30):
+        menu = g.st().get("field_menu")
+        assert menu and menu["kind"] == "town_map", menu
+        if img_first is None and shots_dir is not None:
+            first_map = menu["selected_map"]
+            img_first = capture_frame(g, shots_dir / f"{prefix}_map_{first_map}.png")
+        if menu["selected_map"] == destination:
+            if shots_dir is not None and first_map != destination:
+                img_dest = capture_frame(g, shots_dir / f"{prefix}_map_{destination}.png")
+                assert_regions_differ(
+                    img_first, img_dest, 0, 0, 160, 144, min_ratio=0.002,
+                    msg=f"Fly TownMap picker must visually update from {first_map} to {destination}",
+                )
+            g.tap("a", 16)
+            assert g.cutscene()
+            g.step(40)
+            g.wait("control_ready", 600)
+            assert g.pos()[0] == destination, g.pos()
+            return
+        g.tap("down", 8)
+    raise AssertionError(f"Fly destination {destination} not found")
+
+
+def s24_overworld_hms_and_guards():
+    tmp = Path(tempfile.mkdtemp(prefix="pokered-s24-hms-"))
+    try:
+        shots = tmp / "shots"
+
+        # ── Part 1: CutGrass + Fly (TownMap visual) + CutTree + Surf (mount & menu dismount) ──
+        snap1 = tmp / "hms1.json"
+        sav1 = tmp / "hms1.sav"
+        sb1 = SaveBuilder()
+        sb1.party_add("Venusaur", 45, moves=["Cut", "RazorLeaf", "None", "None"])
+        sb1.party_add("Pidgeot", 45, moves=["Fly", "WingAttack", "None", "None"])
+        sb1.party_add("Lapras", 45, moves=["Surf", "Strength", "IceBeam", "None"])
+        sb1.party_add("Diglett", 25, moves=["Dig", "Scratch", "None", "None"])
+        sb1.badges(0xFF)
+        sb1.flag("EVENT_GOT_POKEDEX")
+        sb1.flag("EVENT_FOLLOWED_OAK_INTO_LAB")
+        sb1.visited_towns(["PalletTown", "ViridianCity", "PewterCity"])
+        sb1.position("Route1", 12, 29)
+        sb1.write(snap1)
+
+        g1 = Game(save_path=sav1, snapshot=snap1, seed=42)
+        try:
+            resume_reentry(g1)
+
+            # 1a. HM01 Cut on tall grass (`CutGrass`): Route1 (12, 29) facing down -> (12, 30) grass ($52)
+            g1.face("down")
+            img_grass_before = capture_frame(g1, shots / "cut_grass_before.png")
+            field_move(g1, "Cut", party_index=0)
+            g1.step(28)
+            img_grass_after = capture_frame(g1, shots / "cut_grass_after.png")
+            assert_regions_differ(
+                img_grass_before, img_grass_after, 48, 64, 64, 48, min_ratio=0.03,
+                msg="HM01 Cut on tall grass must visually clear the 2x2 grass block ahead",
+            )
+
+            # 1c. HM02 Fly: open TownMap picker, visually verify city selection change, fly to PewterCity!
+            _fly_with_visual_check(g1, "PewterCity", party_index=1, shots_dir=shots, prefix="fly1")
+
+            # 1d. HM01 Cut on overworld tree (`CutTree`): PewterCity (27, 4) facing left -> tree at (26, 4)
+            g1.nav_to(27, 4, "PewterCity")
+            g1.face("left")
+            img_tree_before = capture_frame(g1, shots / "cut_tree_before.png")
+            field_move(g1, "Cut", party_index=0)
+            g1.step(28)
+            img_tree_after = capture_frame(g1, shots / "cut_tree_after.png")
+            assert_regions_differ(
+                img_tree_before, img_tree_after, 32, 48, 48, 48, min_ratio=0.02,
+                msg="HM01 Cut on tree must visually remove the tree block",
+            )
+            g1.d.drive(["left"] * 16, frames=24)
+            assert g1.pos() == ("PewterCity", 26, 4), g1.pos()
+
+            # 1e. HM03 Surf: fly to PalletTown -> mount water at (5,13)->(5,14), visual check,
+            # then face shore (5,13) and call Surf AGAIN to verify active menu dismount (`try_stop_surfing`)!
+            _fly_with_visual_check(g1, "PalletTown", party_index=1, shots_dir=None)
+            g1.nav_to(5, 13, "PalletTown")
+            g1.face("down")
+            img_shore_walk = capture_frame(g1, shots / "surf_shore_walk.png")
+            field_move(g1, "Surf", party_index=2)
+            g1.step(90)
+            assert g1.st()["player_transport"] == "Surfing", g1.st()
+            assert g1.pos() == ("PalletTown", 5, 14), g1.pos()
+            img_water_surf = capture_frame(g1, shots / "surf_on_water.png")
+            assert_regions_differ(
+                img_shore_walk, img_water_surf, 48, 48, 64, 64, min_ratio=0.02,
+                msg="HM03 Surf must visually switch player sprite to surfing mount on water",
+            )
+            g1.face("up")
+            field_move(g1, "Surf", party_index=2)
+            g1.step(90)
+            assert g1.st()["player_transport"] == "Walking", g1.st()
+            assert g1.pos() == ("PalletTown", 5, 13), g1.pos()
+
+            # 1f. Outdoor Dig refusal guard on PalletTown ("This isn't the time to use that!")
+            dig_ref = try_field_move_refusal(g1, "Dig", party_index=3)
+            assert "isn't the" in dig_ref, dig_ref
+            g1.evidence("s24-part1-cut-fly-surf")
+        finally:
+            g1.close()
+
+        # ── Part 2: Seafoam Fast-Current Surf Guard + HM04 Strength (Slide, Hole Drop & Map Reset) ──
+        snap2a = tmp / "hms2a.json"
+        sav2a = tmp / "hms2a.sav"
+        sb2a = SaveBuilder()
+        sb2a.party_add("Lapras", 75, moves=["Surf", "Strength", "IceBeam", "None"])
+        sb2a.badges(0xFF)
+        sb2a.flag("EVENT_GOT_POKEDEX")
+        sb2a.position("SeafoamIslandsB4F", 7, 11)
+        sb2a.write(snap2a)
+
+        g2a = Game(save_path=sav2a, snapshot=snap2a, seed=42)
+        try:
+            resume_reentry(g2a)
+            # 2a. SeafoamIslandsB4F (7, 11) facing down before boulders dropped -> "The current is much too fast!"
+            g2a.face("down")
+            cur_ref = try_field_move_refusal(g2a, "Surf", party_index=0)
+            assert "current is" in cur_ref, cur_ref
+            assert g2a.st()["player_transport"] == "Walking"
+        finally:
+            g2a.close()
+
+        snap2 = tmp / "hms2.json"
+        sav2 = tmp / "hms2.sav"
+        sb2 = SaveBuilder()
+        sb2.party_add("Lapras", 75, moves=["Surf", "Strength", "IceBeam", "None"])
+        sb2.badges(0xFF)
+        sb2.flag("EVENT_GOT_POKEDEX")
+        sb2.position("SeafoamIslandsB3F", 3, 14)
+        sb2.write(snap2)
+
+        g2 = Game(save_path=sav2, snapshot=snap2, seed=42)
+        try:
+            resume_reentry(g2)
+
+            # 2b. Activate HM04 Strength on SeafoamIslandsB3F (3, 14)
+            assert g2.st()["strength_active"] is False
+            field_move(g2, "Strength", party_index=0)
+            assert g2.st()["strength_active"] is True
+
+            # Push Boulder #2 at (3, 15) south into hole (3, 16) -> sets flag & hides boulder!
+            g2.face("down")
+            img_b2_before = capture_frame(g2, shots / "strength_hole_before.png")
+            for _ in range(25):
+                g2.d.drive(["down"] * 12, frames=48)
+                assert g2.cutscene()
+                if g2.d.cmd(cmd="get_flags")["data"].get("EVENT_SEAFOAM4_BOULDER1_DOWN_HOLE"):
+                    break
+            flags_b3 = g2.d.cmd(cmd="get_flags")["data"]
+            assert flags_b3.get("EVENT_SEAFOAM4_BOULDER1_DOWN_HOLE") is True, flags_b3
+            npcs_after_hole = g2.d.cmd(cmd="get_npcs")["data"]
+            npcs_list2 = npcs_after_hole.get("npcs", npcs_after_hole) if isinstance(npcs_after_hole, dict) else npcs_after_hole
+            b2 = next(n for n in npcs_list2 if n["text_id"] == 2)
+            assert b2.get("visible") is False, b2
+            img_b2_after = capture_frame(g2, shots / "strength_hole_after.png")
+            assert_regions_differ(
+                img_b2_before, img_b2_after, 48, 64, 64, 64, min_ratio=0.02,
+                msg="Boulder dropping into Seafoam hole must visually disappear from the cave floor",
+            )
+
+            # Ordinary 1-tile boulder slide: walk 1 tile right to (4, 14) and push Boulder #1 (5, 14) -> (6, 14)
+            g2.observed_npcs["SeafoamIslandsB3F"] = g2.live_npcs("SeafoamIslandsB3F")
+            g2.nav_to(4, 14, "SeafoamIslandsB3F")
+            g2.face("right")
+            img_b1_before = capture_frame(g2, shots / "strength_slide_before.png")
+            for _ in range(25):
+                g2.d.drive(["right"] * 12, frames=48)
+                assert g2.cutscene()
+                npcs_after_slide = g2.d.cmd(cmd="get_npcs")["data"]
+                npcs_list = npcs_after_slide.get("npcs", npcs_after_slide) if isinstance(npcs_after_slide, dict) else npcs_after_slide
+                b1 = next(n for n in npcs_list if n["text_id"] == 1)
+                if (b1["x"], b1["y"]) == (6, 14):
+                    break
+            assert (b1["x"], b1["y"]) == (6, 14), b1
+            img_b1_after = capture_frame(g2, shots / "strength_slide_after.png")
+            assert_regions_differ(
+                img_b1_before, img_b1_after, 64, 48, 80, 48, min_ratio=0.01,
+                msg="HM04 Strength must visually slide the boulder 1 tile right",
+            )
+
+            # Map change via hole (3, 16) -> SeafoamIslandsB4F must reset strength_active!
+            g2.observed_npcs["SeafoamIslandsB3F"] = g2.live_npcs("SeafoamIslandsB3F")
+            g2.nav_to(3, 15, "SeafoamIslandsB3F")
+            g2.d.drive(["down"] * 16, frames=36)
+            assert g2.cutscene()
+            g2.wait("control_ready", 600)
+            assert g2.st()["map_name"] == "SeafoamIslandsB4F", g2.st()
+            assert g2.st()["strength_active"] is False, g2.st()
+            g2.evidence("s24-part2-strength")
+        finally:
+            g2.close()
+
+        # ── Part 3: 0-Badge HM Gates + Indoor Fly/Teleport + Low-HP Softboiled Guards ──
+        snap3 = tmp / "hms3.json"
+        sav3 = tmp / "hms3.sav"
+        sb3 = SaveBuilder()
+        sb3.party_add("Venusaur", 40, moves=["Cut", "Flash", "None", "None"])
+        sb3.party_add("Pidgeot", 40, moves=["Fly", "None", "None", "None"])
+        sb3.party_add("Lapras", 40, moves=["Surf", "Strength", "None", "None"])
+        sb3.party_add("Abra", 20, moves=["Teleport", "None", "None", "None"])
+        sb3.party_add("Chansey", 30, moves=["Softboiled", "Pound", "None", "None"])
+        sb3.data["party"][4]["hp"] = 10  # <= max_hp // 5 -> "Not healthy enough."
+        sb3.badges(0)
+        sb3.flag("EVENT_GOT_POKEDEX")
+        sb3.position("RedsHouse1F", 3, 5)
+        sb3.last_map("PalletTown")
+        sb3.write(snap3)
+
+        g3 = Game(save_path=sav3, snapshot=snap3, seed=42)
+        try:
+            resume_reentry(g3)
+            for slot, hm_name in [(0, "Cut"), (0, "Flash"), (1, "Fly"), (2, "Surf"), (2, "Strength")]:
+                ref = try_field_move_refusal(g3, hm_name, party_index=slot)
+                assert "BADGE" in ref, f"expected badge gate for {hm_name}, got {ref}"
+            tp_ref = try_field_move_refusal(g3, "Teleport", party_index=3)
+            assert "TELEPORT" in tp_ref and "can't" in tp_ref, tp_ref
+            sb_ref = try_field_move_refusal(g3, "Softboiled", party_index=4)
+            assert "Not healthy" in sb_ref, sb_ref
+            g3.evidence("s24-part3-guards")
+        finally:
+            g3.close()
+
+        # Also check indoor Fly refusal when badges ARE owned (`badges(0xFF)` inside RedsHouse1F)
+        snap4 = tmp / "hms4.json"
+        sav4 = tmp / "hms4.sav"
+        sb4 = SaveBuilder()
+        sb4.party_add("Pidgeot", 40, moves=["Fly", "None", "None", "None"])
+        sb4.badges(0xFF)
+        sb4.flag("EVENT_GOT_POKEDEX")
+        sb4.position("RedsHouse1F", 3, 5)
+        sb4.write(snap4)
+
+        g4 = Game(save_path=sav4, snapshot=snap4, seed=42)
+        try:
+            resume_reentry(g4)
+            fly_ref = try_field_move_refusal(g4, "Fly", party_index=0)
+            assert "FLY here" in fly_ref, fly_ref
+            g4.evidence("s24-part4-indoor-fly")
+        finally:
+            g4.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 

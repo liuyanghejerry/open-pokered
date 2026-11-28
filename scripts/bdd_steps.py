@@ -177,6 +177,16 @@ def _(ctx):
     ctx.builder.badges(0xFF)
 
 
+@given(r"the save has 0 badges")
+def _(ctx):
+    ctx.builder.badges(0)
+
+
+@given(r"party slot (?P<slot>\d+) has (?P<hp>\d+) current hp")
+def _(ctx, slot, hp):
+    ctx.builder.data["party"][int(slot)]["hp"] = int(hp)
+
+
 @given(r"the save has last blackout map (?P<map_name>[A-Za-z0-9]+)")
 def _(ctx, map_name):
     ctx.builder.last_blackout_map(map_name)
@@ -340,6 +350,39 @@ def _(ctx, move_name):
     if move_name in ("Dig", "Teleport"):
         g.step(80)
         g.wait("control_ready", 600)
+    elif move_name == "Surf":
+        g.step(90)
+    elif move_name == "Cut":
+        g.step(28)
+
+
+@when(r"the player faces (?P<direction>up|down|left|right)")
+def _(ctx, direction):
+    ctx.g().face(direction)
+
+
+@when(r"the player pushes boulder (?P<text_id>\d+) to \((?P<x>\d+),(?P<y>\d+)\) for (?P<flag>EVENT_[A-Z_0-9]+)")
+def _(ctx, text_id, x, y, flag):
+    from playthrough_late import push_boulder
+    g = ctx.g()
+    push_boulder(g, g.st()["map_name"], int(text_id), (int(x), int(y)), flag)
+
+
+@when(r"the player steps into the Seafoam hole at \((?P<x>\d+),(?P<y>\d+)\)")
+def _(ctx, x, y):
+    g = ctx.g()
+    g.observed_npcs["SeafoamIslandsB3F"] = g.live_npcs("SeafoamIslandsB3F")
+    g.nav_to(int(x), int(y) - 1, "SeafoamIslandsB3F")
+    g.d.drive(["down"] * 16, frames=36)
+    assert g.cutscene()
+    g.wait("control_ready", 600)
+
+
+@when(r"the player tries field move (?P<move_name>[A-Za-z]+) on slot (?P<slot>\d+) and sees refusal (?P<substr>[A-Za-z' ]+)")
+def _(ctx, move_name, slot, substr):
+    from thematic_regressions import try_field_move_refusal
+    msg = try_field_move_refusal(ctx.g(), move_name, party_index=int(slot))
+    assert substr in msg, f"expected {substr!r} in refusal, got {msg!r}"
 
 
 @when(r"the whiteout settles")
@@ -543,6 +586,17 @@ def _(ctx):
 @then(r"the cave is lit")
 def _(ctx):
     assert ctx.g().st()["dark_cave"] is False, ctx.g().st()
+
+
+@then(r"the player transport is (?P<mode>Walking|Biking|Surfing)")
+def _(ctx, mode):
+    assert ctx.g().st()["player_transport"] == mode, ctx.g().st()
+
+
+@then(r"Strength is (?P<state>active|inactive)")
+def _(ctx, state):
+    want = (state == "active")
+    assert ctx.g().st()["strength_active"] is want, ctx.g().st()
 
 
 @then(r"the party is fully healed")
