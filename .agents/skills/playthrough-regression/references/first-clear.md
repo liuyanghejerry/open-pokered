@@ -31,7 +31,7 @@ PT_DEBUG=1 python3 -u scripts/playthrough.py --until m49 --artifacts /tmp/first-
 - 49份 fresh 里程碑观察在 `/tmp/first-clear-fresh-a7/`，日志在同名前缀 `.log`。
 - 仓库内永久证据：`docs/regression/first-clear-progress.json`（逐里程碑与历次尝试）、
   `docs/regression/first-clear-final.json`（终点原始观察及独立进程验证）。
-  通关存档副本为 `docs/regression/first-clear.sav`。
+  通关存档（32768字节）仅保留在当时的本地环境；`*.sav` 被 `.gitignore` 忽略，未纳入版本库。
 - 开发续跑先完成 m11–m49，证据与 fresh 分开标注。前六轮 fresh 分别停在
   m09、m10、m15、m15、m15、m16；原因和修复见 PT-09 至 PT-13。
 - 导航回归测试8项；最终 scenarios/BDD 结果见 `docs/regression/first-clear-report.md`。

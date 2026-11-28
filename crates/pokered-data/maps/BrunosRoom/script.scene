@@ -2,15 +2,15 @@
 // text/BrunosRoom.asm) to the real Game DSL API surface. Elite Four room: Bruno is
 // a sight-engaged trainer (map.json isTrainer = true), so the runtime drives the
 // battle and his talk handler is dialogue only. The on-enter cutscene auto-walks
-// the player up into the room once, and the room blocks the exit (a tile-swap with
-// no API yet) until Bruno is beaten — approximated below with a coord guard.
+// the player up into the room once, the exit door block stays closed (a
+// replaceTileBlock swap) until Bruno is beaten, and a coord guard shoves the
+// player back from the exit row.
 
 game_scene BrunosRoom {
   // ── On entry: auto-walk six steps up into the room (once) ───────────────
   // Original: BrunoScriptWalkIntoRoom simulates PAD_UP x6, gated by
   // EVENT_AUTOWALKED_INTO_BRUNOS_ROOM. The exit-block tile swap
-  // (BrunoShowOrHideExitBlock / ReplaceTileBlock) has no API — see the
-  // "don't run away" coord guard below for the gameplay-facing approximation.
+  // (BrunoShowOrHideExitBlock / ReplaceTileBlock) is re-applied below.
   @load {
     @if (!getFlag("EVENT_AUTOWALKED_INTO_BRUNOS_ROOM")) {
       setFlag("EVENT_AUTOWALKED_INTO_BRUNOS_ROOM")

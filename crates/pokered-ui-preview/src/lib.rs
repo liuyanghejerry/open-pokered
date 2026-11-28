@@ -1,20 +1,19 @@
 //! WASM preview shim for pokered-ui layouts.
 //!
-//! Consumed by `tools/game-editor` (Vue) to render menu layouts inside the browser
+//! Consumed by `tools/pokered-editor` (Vue) to render menu layouts inside the browser
 //! while the user edits the layout JSON. The Rust side is stateless: every edit
 //! ships the full JSON; we parse, render, and return RGBA bytes.
 //!
-//! ## Stage 2.7 status
+//! ## Status
 //!
-//! All 15 menus are fully implemented with at least 2 mock state variants each,
-//! selectable via `mock_state_id` (u32). The **mart** menu is the first to honor
-//! live `layout_json` overrides; all other menus still use their compiled-in
-//! static layout (forward-compat stubs).
+//! Every menu in [`render_layout`] has at least 2 mock state variants,
+//! selectable via `mock_state_id` (u32).
 //!
-//! - **`layout_json` for mart**: parsed as `ScreenLayout`, extracts the
-//!   `"main_menu"` variant, and converts it to `MartMainMenuLayout`. Falls
-//!   back to the static const when empty or malformed.
-//! - **`layout_json` for all other menus**: accepted but ignored (forward-compat).
+//! - **`layout_json`**: each menu parses it as `ScreenLayout`, extracts its
+//!   variant(s) (e.g. mart's `"main_menu"` → `MartMainMenuLayout`), and falls
+//!   back to the compiled-in static layout when empty or malformed. Screens
+//!   drawn from v2 `.gui` layouts (e.g. save, options) keep their canonical
+//!   v2 geometry regardless of v1 overrides.
 //! - **`mock_state_id`** selects a pre-canned mock state per menu. Unrecognized
 //!   values silently fall back to the default state (0).
 //! - Unknown menu names return an empty `Vec<u8>`.
@@ -89,18 +88,15 @@ fn default_save_info() -> SaveScreenInfo {
 /// Render a single menu layout to an RGBA framebuffer.
 ///
 /// # Arguments
-/// * `menu_name` — one of the 15 supported menu identifiers (e.g. `"bag"`, `"stats"`).
-/// * `layout_json` — full ScreenLayout JSON from the editor. **Mart** honors this
-///   parameter; all other menus treat it as forward-compat (ignored).
+/// * `menu_name` — one of the supported menu identifiers matched below (e.g. `"bag"`, `"stats"`).
+/// * `layout_json` — full ScreenLayout JSON from the editor; each menu resolves
+///   its variant(s) from it, falling back to the static layout when empty or malformed.
 /// * `mock_state_id` — selects a pre-canned mock state. Unrecognized values fall back to 0 (default).
 ///
 /// # Returns
 /// `Vec<u8>` of length 92160 (160×144×4 RGBA8) for supported menus, empty `Vec` for unknown menus.
 #[wasm_bindgen]
 pub fn render_layout(menu_name: &str, layout_json: &str, mock_state_id: u32, lang: u32) -> Vec<u8> {
-    // Stage 2.7: layout_json is honored by the mart menu; all others treat it as
-    // forward-compat (ignored). Once other menus gain JSON-parameterized draw_*
-    // functions, this parameter will be parsed and passed through.
     let lang = if lang == 1 { Lang::Zh } else { Lang::En };
 
     match menu_name {

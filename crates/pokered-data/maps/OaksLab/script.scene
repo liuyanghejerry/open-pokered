@@ -502,9 +502,8 @@ game_scene OaksLab {
         showObjectByName("ROUTE_22_RIVAL_1")
         // Route22's coordRivalBattle storyline gates on these flags, which is
         // functionally equivalent to the original TOGGLE_ROUTE_22_RIVAL_1 show.
-        // TOGGLE_LYING_OLD_MAN hide / TOGGLE_OLD_MAN show (the PalletTown
-        // old-man NPC pair) is a content gap — those NPCs are not modeled in a
-        // scene yet (see docs/pokered-gap-completion-plan.md Phase 4).
+        // TOGGLE_LYING_OLD_MAN hide / TOGGLE_OLD_MAN show (the Viridian City
+        // old-man pair) is done above, right after the POKeDEX is handed over.
       } @else {
         @if (getFlag("EVENT_BATTLED_RIVAL_IN_OAKS_LAB")) {
           @speaker("") {

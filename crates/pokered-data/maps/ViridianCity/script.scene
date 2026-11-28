@@ -1,9 +1,9 @@
 // ViridianCity — translated from the original disassembly (scripts/ViridianCity.asm,
 // text/ViridianCity.asm) to the real Game DSL API surface. NPC dialogue + signs,
 // the Fisher's TM42 gift gate, the sleepy-old-man / catch-tutorial old man, and
-// the private-property + gym-locked push-down gates. The old-man catch tutorial
-// (BATTLE_TYPE_OLD_MAN) has no tutorial-battle API; faithful dialogue + a
-// movePlayer approximation are used.
+// the private-property + gym-locked push-down gates (movePlayer approximations of
+// the original forced steps). The old-man catch tutorial (BATTLE_TYPE_OLD_MAN)
+// runs via oldManTutorial().
 
 game_scene ViridianCity {
   // ── On-enter private-property gate (auto-triggered) ─────────────────────

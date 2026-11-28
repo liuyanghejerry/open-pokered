@@ -1,7 +1,8 @@
 /**
  * TypeScript types mirroring the schema_version 2 layout format defined by
- * crates/dotzuki-renderer/src/layout_engine/types.rs (and validated by
- * src/schemas/layout.schema.json).
+ * the external dotzuki engine's dotzuki-renderer crate
+ * (workspace/crates/dotzuki-renderer/src/layout_engine/types.rs in the dotzuki
+ * repo), and validated by src/schemas/layout.schema.json.
  *
  * v2 is a flat element tree: a screen owns an ordered `elements` array, each
  * element carrying a `type` discriminator plus type-specific params. There are

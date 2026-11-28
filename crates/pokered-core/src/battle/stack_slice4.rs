@@ -282,7 +282,7 @@ use crate::alloc_prelude::*;
     /// Partial-trap (in-turn): a mon whose OPPONENT is using a trapping move CANNOT
     /// act this turn — it draws no bytes and deals no damage. The trap turn counter
     /// is preserved at parity (the in-turn gate does not decrement it; that is the
-    /// cross-turn `apply_trapping` lifecycle, deferred to slice 6). State + trap
+    /// cross-turn `apply_trapping` lifecycle, not re-homed in this harness). State + trap
     /// counter + consumed asserted vs the legacy trapped gate.
     #[test]
     fn partial_trap_forfeits_trapped_mon_action() {

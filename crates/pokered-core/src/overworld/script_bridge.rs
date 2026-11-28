@@ -878,9 +878,8 @@ pub fn dispatch_command_with_names(
             species: species.clone(),
             level: *level,
         },
-        // Game-defined commands: formerly dedicated engine variants, now
-        // `ScriptCommand::Custom` dispatched by JS verb name (registered in
-        // `pokered-data::script_api`).
+        // Game-defined commands: `ScriptCommand::Custom` dispatched by JS
+        // verb name (registered in `pokered-data::script_api`).
         ScriptCommand::Custom { name, args } => {
             let mut effect = dispatch_custom(name, args);
             if let ScriptEffect::FieldRewardText { state } = &mut effect {

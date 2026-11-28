@@ -13,9 +13,9 @@ game_scene Route24 {
   // the NUGGET, then taunts you into a battle (EngageMapTrainer -> OPP_ROCKET6);
   // beating him sets EVENT_BEAT_ROUTE24_ROCKET. A full bag defers the prize.
   // The (10,15) bridge coord trigger (rocketApproach) auto-engages the
-  // dialogue so the player can't walk past. Approximation: the original also
-  // force-walks the player one step down before the reward (Route24.asm:38-42);
-  // the DSL has no conditional player-position walk, so that step is skipped.
+  // dialogue so the player can't walk past. When the bag is full the original
+  // also force-walks the player one step down (Route24.asm:38-42); that push is
+  // reproduced in the full-bag branch below.
   @storyline("talkRocket") {
     @trigger(map = "Route24", npc = 1, toggle = "ROUTE_24_OBJ_1")
     @trigger(map = "Route24", name = "rocketApproach")

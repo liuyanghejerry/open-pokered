@@ -28,7 +28,7 @@ Pass `--version blue` for the Blue data set. The output directory must be
 empty because it is a generated platform project that may be customized after
 export.
 
-The script builds `libpokered_mobile.a` from the tag-pinned Cargo dependencies
+The script builds `libpokered_mobile.a` from the revision-pinned Cargo dependencies
 and asks the selected engine checkout's
 `export-mobile-host.py --platform android` command to assemble the host. The
 initialization payload is `pokered:red:v1` or `pokered:blue:v1`; the game

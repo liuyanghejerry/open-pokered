@@ -4,7 +4,8 @@
 //
 // The map's only script work is bookkeeping: on entry the original sets
 // wLastMap = ROUTE_5 (so the underground-path warp knows which side to exit).
-// There is no API for cross-map state writes, so that is skipped (see @load).
+// The engine applies that itself (map_loading::scripted_last_map), so @load is
+// empty.
 //
 // The single NPC is a Little Girl who offers in-game trade TRADE_FOR_SPOT:
 // the player gives a NIDORAN_M and receives a NIDORAN_F nicknamed "SPOT"
@@ -17,7 +18,8 @@
 
 game_scene UndergroundPathRoute5 {
   // On-enter: original sets wLastMap = ROUTE_5 for underground-path exit
-  // bookkeeping. No API for cross-map state writes; nothing to do here.
+  // bookkeeping. The engine does this (map_loading::scripted_last_map);
+  // nothing to do here.
   @load {
   }
 

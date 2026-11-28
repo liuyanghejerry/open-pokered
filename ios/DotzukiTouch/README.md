@@ -4,12 +4,16 @@
 > - **Type**: how-to
 > - **Status**: active
 > - **Last verified**: v0.9.0
+>
+> This directory is open-pokered's vendored copy of the engine's
+> `workspace/crates/dotzuki-mobile/controls` package. Links to engine docs and
+> scripts below point at the dotzuki repository.
 
 Add the shared mobile touch overlay to an iOS game, or change the controller
 used by the Android and HarmonyOS exporters.
 
-Before you start, read [Mobile Architecture](../../../docs/explanation/mobile-architecture.md).
-The controller emits the [engine](../../../docs/reference/glossary.md#engine)'s eight input bits
+Before you start, read [Mobile Architecture](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/explanation/mobile-architecture.md).
+The controller emits the [engine](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/reference/glossary.md#engine)'s eight input bits
 without depending on a game, renderer, or Rust runtime instance.
 
 ## iOS integration
@@ -82,22 +86,23 @@ iOS device behavior still needs device testing.
 
 The dialogue-clearance regression was checked on a HarmonyOS 6.1.1 API 24 arm64
 emulator at 2584×1828, with the default layout and mirrored controls at scale 1.2:
-[before](../../../docs/assets/harmony-touch/harmony-dialogue-before.png),
-[after](../../../docs/assets/harmony-touch/harmony-dialogue-after.png), and
-[mirrored](../../../docs/assets/harmony-touch/harmony-dialogue-mirrored.png).
+[before](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/assets/harmony-touch/harmony-dialogue-before.png),
+[after](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/assets/harmony-touch/harmony-dialogue-after.png), and
+[mirrored](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/docs/assets/harmony-touch/harmony-dialogue-mirrored.png).
 These captures use the same NPC dialogue. Choice menus above the bottom dialogue
 band can still overlap A/B; the generic mobile ABI does not expose their bounds.
 
-Run the shared controller tests from the repository root:
+Run the shared controller tests from the open-pokered repository root:
 
 ```bash
-workspace/crates/dotzuki-mobile/controls/tests/run.sh
+ios/DotzukiTouch/tests/run.sh
 ```
 
-The path above is relative to the repository root. The test runner uses C++17 and address/undefined
+In the engine repository the same suite lives at
+`workspace/crates/dotzuki-mobile/controls/tests/run.sh`. The test runner uses C++17 and address/undefined
 behavior sanitizers. Tests cover multi-touch ownership, continuous turns, dead zones, diagonal
 hysteresis, cancellation, layout changes, settings activation, safe areas, and mirrored/floating
-layouts. The repository's Linux CI runs this suite.
+layouts. The engine repository's Linux CI runs this suite.
 
 Native acceptance checks remain separate from the geometry tests: build the exported hosts,
 exercise the editor, hold movement plus A/B, rotate in both landscape directions, interrupt the
@@ -106,13 +111,13 @@ app with system UI, and verify that return to play starts with every button rele
 must also verify the host's scene-pause handling and controller handoff.
 
 The Android native-view harness is `tests/android/TouchInstrumentation.java`.
-`scripts/test-android-touch.py --help` describes how to run it against an exported project
+The engine's [`scripts/test-android-touch.py`](https://github.com/liuyanghejerry/dotzuki/blob/b8cdd36ea6053237594bca21471df650445a3d84/workspace/scripts/test-android-touch.py) `--help` describes how to run it against an exported project
 and an adb device. The script builds an isolated copy with application ID
 `com.dotzuki.touchregression`; the input project remains unchanged. It checks full-window
 layout, pointer IDs after one finger releases, focus cancellation, and resize cancellation.
 The installed regression app uses its own save and settings storage.
 
-The iOS package contains XCTest integration tests under `tests/ios`; the
+The iOS package contains XCTest integration tests under `tests/ios`; the engine repository's
 **iOS touch controls** workflow builds and tests the package on a macOS runner's iPhone simulator.
 The UIKit tests validate Swift API import, layout hit testing, mirrored preferences, and
 release callbacks, and attach a rendered overlay to the test result.

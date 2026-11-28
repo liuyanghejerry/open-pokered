@@ -1,7 +1,7 @@
 //! Menu layout configuration for Pokémon Red/Blue.
 //!
 //! Provides [`MenuConfig`] statics for each of the 18 standard menus,
-//! derived from the layout definitions in `ui_layouts/*.json`.
+//! derived from the v1 layout definitions in `ui_layouts/v1/*.json`.
 
 use crate::sync_compat::LazyLock;
 

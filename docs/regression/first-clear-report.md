@@ -27,7 +27,7 @@ PT_DEBUG=1 python3 -u scripts/playthrough.py --until m49 --artifacts /tmp/first-
 - [终点原始观察](first-clear-final.json)：包含名人堂/片尾阶段及独立进程 CONTINUE 状态。
 - [更新后的 skill](../../.agents/skills/playthrough-regression/SKILL.md)。
 - [完整路线、问题与处理记录](../../.agents/skills/playthrough-regression/references/first-clear.md)。
-- 本地通关存档副本：`docs/regression/first-clear.sav`（32768字节，按仓库规则忽略）。
+- 通关存档（32768字节）仅保留在当时的本地环境，按仓库规则（`.gitignore` 忽略 `*.sav`）未纳入版本库。
 - 原始49份观察与游戏日志：`/tmp/first-clear-fresh-a7/`；驱动日志：`/tmp/first-clear-fresh-a7.log`。
 
 前六轮 fresh 分别在 m09、m10、m15、m15、m15、m16 停止，全部保留证据。

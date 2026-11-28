@@ -3,7 +3,8 @@
 
 Compares, entry by entry, the four data tables transcribed into
   workspace/crates/dotzuki-renderer/src/battle_anim/data.rs
-against the original assembly sources in a pret/pokered-style repo:
+(in the external dotzuki engine checkout, not this repo) against the
+original assembly sources in a pret/pokered-style repo:
   data/battle_anims/base_coords.asm    -> BASE_COORDS
   data/battle_anims/frame_blocks.asm   -> FRAME_BLOCK_DATA
   data/battle_anims/subanimations.asm  -> SUBANIM_DATA

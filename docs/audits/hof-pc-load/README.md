@@ -1,14 +1,28 @@
-# Hall of Fame picture-load work (in progress)
+# Hall of Fame PC picture-load and source-audio evidence
 
-> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见[审计材料约定](../README.md)。
+> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见 [AGENTS.md 验证与证据约定](../../../AGENTS.md#validation-and-evidence)。
 
 复跑上述历史绝对周期基准须使用 PyBoy 2.8.1；其他版本的启动时钟可能不同，不能据此放宽完整记录的相等断言。
 
 
-The merged cry fix waits for sound, but the native viewer still replaces the
-next portrait immediately. The original whites out the background, loads the
-picture, restores its palette and then starts the cry. This player-facing gap
-is **not fixed yet**.
+## Current status
+
+The original whites out the background, loads the picture, restores its
+palette and then starts the cry. The native viewer no longer replaces the
+portrait immediately: `PcScreen` holds each record in a `LeaguePCShowMon`
+whiteout/load phase for `LEAGUE_HOF_LOAD_FRAMES` (34) frames, inside the
+original `[30, 59]` `load_to_cry_frames` range in `validation.json`, before
+revealing the portrait and starting the cry
+(`crates/pokered-core/src/pc_screen.rs`; covered by
+`crates/pokered-app/src/game/hof_pc_cry_tests.rs` and
+`crates/pokered-app/src/render/pc.rs` tests). This is a fixed-frame
+approximation. The instruction-level `front_pic_decode` / `source_video`
+components and the source-audio work below remain standalone, tested
+foundations; they are not attached to that runtime path, so the per-record
+load time does not vary with species or interrupts as in the original. The
+remaining sections are the evidence record for those components.
+
+## Picture decode components
 
 The new pure `front_pic_decode` component decodes the original compressed,
 unflipped front-picture asset and computes its foreground instruction work.
@@ -79,12 +93,13 @@ Both schedules still reproduce the entire published151-species trial exactly.
 Two earlier dense-hook attempts produced no valid recording; they were
 terminated and retained as observation diagnostics, not treated as game bugs.
 
-Runtime integration is still pending. In particular, the pure decoder's work
+Runtime integration of these components is still pending. In particular, the pure decoder's work
 totals do not provide a complete resumable instruction stream or authorize an
 aggregate picture-load timeout. The real caller must execute whiteout and
 screen-clear waits, header/loading work, shared-device/IRQ scheduling, VRAM
 request service, palette restoration and cry/input sequencing. The native PC
-still changes its picture immediately; this foundation does not close that gap.
+uses the fixed delay in [Current status](#current-status) instead; this
+foundation does not replace it.
 
 
 ### Pokecenter audio work for the pending runtime integration
@@ -131,8 +146,9 @@ uv run --offline --python 3.12 --with pyboy==2.8.1 python \
 The supplied native binary is hash-guarded only, never run or copied. The script
 guards source files, HEAD, binary, ROM and SRAM throughout recording; it performs
 no runtime writes, warps or snapshot restores and captures no original fonts.
-The existing SRAM fixture is loaded offline. **Actual PC picture loading,
-shared display/IRQ scheduling and matched before/after gameplay remain open.**
+The existing SRAM fixture is loaded offline. **Instruction-level PC picture
+loading and shared display/IRQ scheduling remain open**; the shipped viewer uses
+the fixed delay in [Current status](#current-status).
 
 
 ### Resumable decompression, still awaiting runtime attachment
@@ -178,7 +194,9 @@ player bug or a successful earlier run.
 [Component validation and limits](decompress-validation.json) record the local
 checks separately from gameplay evidence.
 
-**The actual HoF transition remains unfixed.** Remaining work includes resumable
-alignment/interlacing, canonical compressed-asset access, the shared display/IRQ
-owner and runtime/renderer handoff, physical A/B controls during load, matched
+**The instruction-level HoF transition remains unattached**; the shipped viewer
+uses the fixed delay in [Current status](#current-status). Replacing that delay
+with these components would still need resumable alignment/interlacing,
+canonical compressed-asset access, the shared display/IRQ owner and
+runtime/renderer handoff, physical A/B controls during load, matched
 before/after frames and appropriate gameplay/GBA regression.

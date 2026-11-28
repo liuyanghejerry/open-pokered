@@ -14,7 +14,7 @@ mgba -1 -C logToStdout=1 -C logLevel.gba.debug=127 \
 
 ## CI regression baseline
 
-Pull requests that affect the GBA build run `perf-benchmark`, which replays six
+Pull requests that affect the GBA build run `perf-benchmark`, which replays seven
 deterministic windows through the production update/render paths:
 
 - intro/title animation;
@@ -22,6 +22,7 @@ deterministic windows through the production update/render paths:
 - stable Overworld frame reuse;
 - Overworld movement/redraw;
 - wild-Battle entry through the HUD;
+- trainer-Battle entry;
 - a populated Pokédex entry.
 
 Each window reports Timer 2 cycle counts for game update, software drawing, and
@@ -103,8 +104,7 @@ Validation:
 - Fresh-start playthrough m01–m49 passes from NEW GAME through the Champion,
   Hall of Fame and credits. The game writes a 32,768-byte SRAM save; a separate
   normally booted process selects CONTINUE and restores PalletTown `(5,6)`, all
-  eight badges and one Hall of Fame team. All 49 milestone observations and the
-  save are retained in `/tmp/pt-pr77-final-r3.MvZHG0`. The focused
+  eight badges and one Hall of Fame team. The focused
   `s07-save-roundtrip` scenario also passes; the complete seeded scenario suite
   passes 11/11 and the Gherkin BDD suite passes 15/15. This validation exposed
   and fixed a duplicate constructor state that discarded the loaded save summary.
@@ -347,8 +347,9 @@ stack base straight into the `GAME` static below it — `Jumped to invalid
 address: F901F900` and the non-deterministic Oak's-lab rival battle freeze
 were the same failure. Fixes: `#[inline(never)]` on `new_for_gba` plus a
 `construct_game` shim (frame 55 KiB → 0.5 KiB), the framebuffer and render
-session on the heap, a `with_scratch_stack` helper for boot-time deep work,
-and byte-wise `read_volatile`/`write_volatile` SRAM access (wide accesses to
+session on the heap, a boot-time scratch stack for deep work (later removed
+once the smaller constructor frame let the SRAM import run on the main stack;
+see [the memory audit](gba-memory-audit.md#fixed-in-this-audit)), and byte-wise `read_volatile`/`write_volatile` SRAM access (wide accesses to
 the 8-bit SRAM bus do not carry faithfully — `copy_from_slice` left ~100
 bytes stale and wide reads produced `DataTooShort`/panics at random).
 
@@ -397,11 +398,11 @@ release ROM is rebuilt with `autopilot,profiling` and passed through
 
 ## Dotzuki dependency
 
-The reusable no_std and renderer work lives in dotzuki PR #63 on the
-`feat/gba-renderer-performance` branch (through commit
-`55b90736aa9c2cc56e69a247b57e320c57136898`). Every
-open-pokered consumer is pinned to that remote revision, so CI and independent
-checkouts do not require the sibling repository or new vendor changes.
+The reusable no_std and renderer work was upstreamed to the dotzuki engine
+(originally dotzuki PR #63). The root and GBA workspaces pin every `dotzuki-*`
+crate to the same remote Git revision (see their manifests and lockfiles), so
+CI and independent checkouts do not require the sibling repository or new
+vendor changes.
 
 ## Historical remaining bottleneck (before incremental rendering)
 
@@ -423,19 +424,18 @@ The before/after captures used for visual verification are
 
 ## 2026-09-28 真机慢速卡回归
 
-开场、Oak 的 Red 平移、进出家门专门取证见
-[完整报告](audits/2026-09-28-gba-hardware-fps/README.md)。新增 `hardware-timing`
+开场、Oak 的 Red 平移、进出家门的前后截图见
+`docs/screenshots/gba-hardware-fps/`。新增 `hardware-timing`
 及 `scripts/gba_frame_timing.py --suite hardware --slow-cart`，模拟烧录卡取消
 WAITCNT 启动写入的慢速 ROM 路径。IWRAM 链接布局保留 8 KiB 启动/IRQ 栈，
 地图淡入淡出复用像素、只在实际调色板阶段改变时重新呈现。
 
 普通卡 `perf-baseline.json` 已更新为启用 PSG 音频后的实测基线；仍使用原来的
-15% / 25 ticks 回归门槛。报告保留此前无音频基线，以及本轮优化前后开启音频的
-七场景对比。慢速卡结果不代表已完成真机复测，也不保证所有场景达到 60 FPS。
+15% / 25 ticks 回归门槛。慢速卡结果不代表已完成真机复测，也不保证所有场景达到 60 FPS。
 
 ## 完整开场与战斗顺序补充
 
-[完整证据](audits/2026-09-28-opening-battle-order/README.md)覆盖未跳过的耿鬼开场、
+前后截图（`docs/screenshots/gba-opening-battle-order/`）覆盖未跳过的耿鬼开场、
 Logo 入场和版本文字侧滑。新增 `opening-timing` 与 `--suite opening`；慢速卡模拟下
 耿鬼段约 29.47 → 58.62 FPS，版本侧滑约 27.40 → 59.73 FPS，794 帧像素保持一致。
 首次素材载入及 Logo 入场仍有长帧。战斗展示改为逐次动画完成后再扣血，避免整回合

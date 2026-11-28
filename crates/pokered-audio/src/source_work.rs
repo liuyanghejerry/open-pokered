@@ -54,7 +54,7 @@ pub enum AudioWorkUnsupported {
     AlreadyPending,
     FadeCompletePlaySound,
     /// The source decrements each nibble with wrapping arithmetic, whereas
-    /// e533's public master-volume setter clamps each side to 0..7.
+    /// dotzuki-audio's public master-volume setter clamps each side to 0..7.
     UnrepresentableVolume(u8),
 }
 

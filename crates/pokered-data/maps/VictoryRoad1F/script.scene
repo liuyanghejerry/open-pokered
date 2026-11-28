@@ -75,9 +75,8 @@ game_scene VictoryRoad1F {
   // EVENT_VICTORY_ROAD_1_BOULDER_ON_SWITCH is set ONLY when a STRENGTH boulder
   // actually rests on the switch at tile (17,13) — the detection lives in the
   // boulder-push handler (field_moves::victory_road_switch_for), mirroring the
-  // original CheckBoulderCoords + SetEvent (VictoryRoad1F.asm:28-41). The
-  // earlier approximation (talking to the boulder solved the puzzle) was the
-  // audit's "对话直接解开机关" bug.
+  // original CheckBoulderCoords + SetEvent (VictoryRoad1F.asm:28-41); talking
+  // to the boulder never solves the puzzle.
   @storyline("talkBoulder1") {
     @trigger(map = "VictoryRoad1F", npc = 5)
     @if (getFlag("EVENT_VICTORY_ROAD_1_BOULDER_ON_SWITCH")) {

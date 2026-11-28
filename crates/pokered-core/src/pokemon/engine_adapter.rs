@@ -1,19 +1,17 @@
-//! Adoption of the generic `dotzuki-engine` party/monster model (milestone P0a,
-//! step 2).
+//! Bridge to the generic `dotzuki-engine` party/monster model.
 //!
 //! This module implements the engine's provider traits
 //! ([`MonsterProvider`], [`ExpProvider`], [`EvolutionProvider`]) for pokered's
 //! concrete data types, and provides an adapter that converts between pokered's
 //! [`Pokemon`] and an engine [`MonsterInstance`].
 //!
-//! It is **purely additive**: pokered's `Pokemon` is left as-is. Re-pointing
-//! `Pokemon` onto `MonsterInstance` (the blueprint's step 3) is intentionally
-//! NOT done here — it touches the most-tested type plus the serde/save
-//! snapshots, so it is staged for a follow-up. The provider impls plus the
-//! round-trippable adapter below are the safe subset that makes the engine
-//! generics usable from pokered today. The provider's stat/exp/evolution
-//! queries delegate directly to the existing Gen-1 functions, so those numbers
-//! match the legacy code.
+//! It is **purely additive**: pokered's `Pokemon` stays the production party
+//! type and is not re-pointed onto `MonsterInstance` (that would touch the
+//! most-tested type plus the serde/save snapshots). The provider impls plus the
+//! round-trippable adapter below make the engine generics usable from pokered
+//! (exercised by the engine item-use tests in `items::use_engine`). The
+//! provider's stat/exp/evolution queries delegate directly to the existing
+//! Gen-1 functions, so those numbers match pokered's own code.
 //!
 //! [`PokeredMonsters`] overrides the generic engine's
 //! defaulted `ExpProvider::levelup_current_hp` hook to grow current HP by the
@@ -24,9 +22,7 @@
 //! through both paths and asserts identical HP, max HP, level, move slots, and
 //! learned-move set for a single-level gain. The generic engine learns at each
 //! traversed level; original battle EXP learns only at the final level.
-//! Production leveling still flows through `process_level_up`
-//! (the `Pokemon`-struct re-point is staged); see
-//! `docs/engine-gap-analysis/05-p0-migration-report.md` (party section).
+//! Production leveling flows through `process_level_up`, not this adapter.
 
 use crate::alloc_prelude::*;
 use dotzuki_engine::party::{
@@ -122,7 +118,7 @@ impl MonsterProvider for PokeredMonsters {
         training: &Self::Training,
     ) -> u16 {
         // Delegate to pokered's authoritative Gen-1 stat formula so the engine
-        // and the legacy code stay numerically identical.
+        // and pokered's own code stay numerically identical.
         let Some(base) = get_base_stats(species) else {
             return 0;
         };
@@ -164,15 +160,17 @@ impl ExpProvider for PokeredMonsters {
 
     /// Gen-1 HP-growth policy: grow current HP by the max-HP increase, mirroring
     /// `process_level_up` (`mon.hp += new_max_hp - old_max_hp`). Implemented with
-    /// saturating arithmetic, exactly like the legacy code.
+    /// saturating arithmetic, exactly like `process_level_up`.
     fn levelup_current_hp(&self, old_max_hp: u16, new_max_hp: u16, current_hp: u16) -> u16 {
         let hp_delta = new_max_hp.saturating_sub(old_max_hp);
         current_hp.saturating_add(hp_delta)
     }
 
     /// Gen-1 move-learning on level-up: consult the species learnset, skip moves
-    /// already known, fill the first empty slot, and replace the last slot if all
-    /// four are full — matching `level_up::learn_move_at_level`.
+    /// already known, and fill the first empty slot — matching
+    /// `level_up::learn_move_at_level`. If all four slots are full this hook
+    /// replaces the last slot (the engine hook has no prompt), whereas
+    /// `learn_move_at_level` leaves the move pending for the forget/replace prompt.
     fn learn_moves_on_levelup(
         &self,
         species: Self::SpeciesId,
@@ -185,12 +183,12 @@ impl ExpProvider for PokeredMonsters {
         };
 
         let mut learned = Vec::new();
-        // A level can have more than one learnset entry; the legacy
+        // A level can have more than one learnset entry; pokered's
         // `learn_move_at_level` uses `.find` (first match only), so mirror that
         // by stopping after the first move at this level.
         if let Some(lm) = entry.learnset.iter().find(|lm| lm.level == level) {
             let move_id = lm.move_id;
-            // Already known: do not re-learn (legacy returns None).
+            // Already known: do not re-learn (`learn_move_at_level` returns AlreadyKnown).
             if moves.iter().any(|m| m.move_id == move_id) {
                 return learned;
             }
@@ -200,8 +198,8 @@ impl ExpProvider for PokeredMonsters {
                 // absent entry, so append.
                 moves.push(MoveSlot { move_id, pp, pp_up: 0 });
             } else {
-                // All slots full: replace the last slot (the real game prompts
-                // the player; legacy overwrites slot 3).
+                // All slots full: replace the last slot (the real game and
+                // `process_level_up` leave the move pending for the prompt).
                 if let Some(last) = moves.last_mut() {
                     last.move_id = move_id;
                     last.pp = pp;
@@ -520,8 +518,7 @@ mod tests {
     /// Differential parity: a damaged, leveling Pokemon driven through BOTH the
     /// engine `gain_exp` path (with pokered's HP-delta + move-learning hooks) and
     /// the legacy `process_level_up` path must end with identical current HP, max
-    /// HP, level, move slots, PP, and learned-move set. This replaces the old
-    /// tautological `gain_exp_via_engine_levels_up` test. Multi-level learning has
+    /// HP, level, move slots, PP, and learned-move set. Multi-level learning has
     /// a different generic-engine policy and is checked on the production path.
     #[test]
     fn gain_exp_matches_process_level_up() {

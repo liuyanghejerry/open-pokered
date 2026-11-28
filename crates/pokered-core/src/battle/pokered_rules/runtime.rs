@@ -668,9 +668,9 @@ fn stat_display(stat: StatIndex) -> &'static str {
 //
 // The live loop's source of truth is the legacy `BattleState` (active mons +
 // status1/2/3 flags). Each turn it is converted to an `EngineState` + the volatile
-// arena, run through `StackDriver`, then written back. Lock-in volatiles
-// (Bide/Thrash/Fly/…) are NOT yet in `PokeVolatile`, so those moves don't lock
-// across turns on the stack path (a known gap — see docs/17).
+// arena, run through `StackDriver`, then written back. Lock-in state
+// (Bide/Thrash/Fly/Rage/trapping/recharge) is rebuilt from the legacy flags into
+// `PokeVolatile` by `build_volatiles` and persisted again by `write_party`.
 
 const ADAPTER_ID_BASE: u32 = 0x70_000;
 

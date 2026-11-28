@@ -156,9 +156,9 @@ Jev 是 TypeSafe 的 System One 模型。应用向它提供文本或结构化状
 | script-a11 | m34 娜姿战败退，约 52 分 53 秒 | m32 首次通过；为娜姿及其后两座道馆补充真实败退恢复，并先验证 m33 之后的完整链路 |
 | script-a12 | 全部 49 个里程碑、冠军、名人堂、片尾与独立 CONTINUE 通过，66 分 20.09 秒 | 最终完整素材；金黄道馆两次败退后恢复，联盟首次入场即通关 |
 
-菜单修复涉及 `playthrough_late.use_item`：推进 TM/HM 确认、等待 HP 恢复动画，以及关闭预期结果菜单。通过了 HM 空槽、HM 替换、TM 空槽、复活和全满药五项真实引擎检查；没有更改剧情路线、队伍计划或游戏二进制。[补丁](jev-retrospective-assets/full-run/script-menu-adaptation.patch)与[录制尝试清单](jev-retrospective-assets/full-run/recording-attempts.json)均有归档。这一差异来自驱动适配，不能写成 Jev 自动理解了未知界面。
+菜单修复涉及 `playthrough_late.use_item`：推进 TM/HM 确认、等待 HP 恢复动画，以及关闭预期结果菜单。通过了 HM 空槽、HM 替换、TM 空槽、复活和全满药五项真实引擎检查；没有更改剧情路线、队伍计划或游戏二进制。[录制尝试清单](jev-retrospective-assets/full-run/recording-attempts.json)已归档；补丁本身未入库，相应改动已合入 `scripts/playthrough_late.py` 的 `use_item`。这一差异来自驱动适配，不能写成 Jev 自动理解了未知界面。
 
-script-a7 再次在 m32 正常败退后退出，因此最终补录版本又增加该处最多四次的真实重试：仅在金黄市观察到全队主力 HP 归零且战斗阶段明确为败退时，治疗并步行返回劲敌处；其他异常继续报错。这次修复保持原路线、队伍和战斗用药策略，不读档或注入状态。四项恢复场景与原导航测试共 33 项通过；script-a8 在 m32 首次即获胜，不能视为实际验证过失败重试。完整差异见 [驱动适配补丁](jev-retrospective-assets/full-run/script-driver-adaptation.patch)。
+script-a7 再次在 m32 正常败退后退出，因此最终补录版本又增加该处最多四次的真实重试：仅在金黄市观察到全队主力 HP 归零且战斗阶段明确为败退时，治疗并步行返回劲敌处；其他异常继续报错。这次修复保持原路线、队伍和战斗用药策略，不读档或注入状态。四项恢复场景与原导航测试共 33 项通过；script-a8 在 m32 首次即获胜，不能视为实际验证过失败重试。完整差异已合入 `scripts/playthrough_late.py`（`challenge_silph_rival` 等恢复逻辑）。
 
 script-a8 随后在科拿战暴露联盟补给策略问题：白海狮剩余 6 HP 时连续使用 7 瓶全满药，面对迷唇姐又耗尽其余 9 瓶，最后用完 4 个活力碎片后全队败退。最初的修复把联盟房间内的治疗阈值从 75% 调整为 40%，仍优先解除异常状态，并在确认全队败退后最多重新入场五次；购买补给只能使用实有金钱。这是人工修改过的战斗与恢复策略，因此完整对照标记为“脚本（无模型参与）”，不能再称为完全未改动的原脚本。独立构造场景已验证首次冠军战败退、补给重试后通关及独立 CONTINUE；另有弱队测试验证败退后购买补给，加入森林恢复后，导航和恢复测试共 47 项通过。该场景只用于验证，不纳入完整录像。[独立诊断记录](jev-retrospective-assets/full-run/script-league-diagnostic.json)。[科拿失败片段](jev-retrospective-assets/full-run/script-lorelei-failure.mp4)与[用药阶段记录](jev-retrospective-assets/full-run/script-lorelei-healing-evidence.json)保留为审计材料。
 

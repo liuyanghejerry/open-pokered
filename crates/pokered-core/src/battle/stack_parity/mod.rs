@@ -411,8 +411,8 @@ impl EffectProvider for PocData {
 
 // ─── Effect registrations (the slice-1 handlers) ─────────────────────────
 
-/// The damaging move's pipeline: the BeforeMove status gate (slice 2:
-/// sleep → freeze → confusion → paralysis, in ASM order) → Focus Energy /4
+/// The damaging move's pipeline: the BeforeMove status gate (sleep → freeze →
+/// trapped → flinch → confusion → paralysis, in ASM order) → Focus Energy /4
 /// crit (ModifyCritRatio) → accuracy (Accuracy) → damage roll (ModifyDamage).
 ///
 /// ## Slice 2: the BeforeMove status gate as ordered handlers
@@ -420,24 +420,26 @@ impl EffectProvider for PocData {
 /// The legacy oracle [`check_status_conditions`](super::super::status_checks)
 /// runs the Gen-1 ASM order
 /// `Sleep → Freeze → Trapped → Flinch → Recharge → (Disabled-ctr) → Confusion →
-/// (Disabled-move) → Paralysis` (`status_checks.rs:23-35`). This slice re-homes
-/// the *implemented subset* (Sleep, Freeze, Confusion, Paralysis) as four
-/// `BeforeMove` handlers, ordering them by the comparator's `order` field
-/// (ASCENDING = fires first, `dispatch.rs:60`). The chosen `order` values
-/// preserve the relative ASM positions of the implemented statuses **exactly**:
+/// (Disabled-move) → Paralysis` (`status_checks.rs:28-30`). Slice 2 re-homed
+/// Sleep, Freeze, Confusion and Paralysis as `BeforeMove` handlers; slices 4
+/// and 7 later added Trapped and Flinch. They are ordered by the comparator's
+/// `order` field (ASCENDING = fires first, `dispatch.rs:60`). The chosen `order`
+/// values preserve the relative ASM positions of the re-homed statuses **exactly**:
 ///
 /// | status     | ASM position | handler `order` |
 /// |------------|--------------|-----------------|
 /// | Sleep      | 1            | 10              |
 /// | Freeze     | 2            | 20              |
-/// | *(Trapped 3, Flinch 4, Recharge 5, Disabled-ctr 6 — STUBBED, not wired)* | | |
+/// | Trapped    | 3            | 30 (slice 4)    |
+/// | Flinch     | 4            | 40 (slice 7)    |
+/// | *(Recharge 5 — modelled by the slice-6 `forced_action` lock-in, not a gate)* | | |
+/// | *(Disabled-ctr 6 — not re-homed in this harness)* | | |
 /// | Confusion  | 7            | 70              |
-/// | *(Disabled-move 8 — STUBBED)* | | |
+/// | *(Disabled-move 8 — not re-homed in this harness)* | | |
 /// | Paralysis  | 9            | 90              |
 ///
-/// The gaps (30..60, 80) are intentionally left for the stubbed statuses, so a
-/// later slice slots Trapped/Flinch/Recharge/Disabled in without renumbering and
-/// the order remains ASM-faithful. The draw order this produces — confusion byte
+/// The remaining gaps (50..60, 80) stay reserved so any further status slots in
+/// without renumbering and the order remains ASM-faithful. The draw order this produces — confusion byte
 /// (order 70) **before** paralysis byte (order 90) — matches both the ASM and
 /// pokered's `MoveRandoms` field order (`confusion_roll` then `paralysis_roll`,
 /// `move_execution.rs:30-34`), so `consumed()` parity holds by construction.
@@ -1125,15 +1127,17 @@ fn substitute_interceptor(
 /// checks for that volatile on `target` (the mover's opponent). Draws NO rng (the
 /// trapped check reads no byte in legacy), so `consumed()` is unaffected.
 ///
-/// ## Scope (in-turn now; cross-turn deferred to slice 6)
+/// ## Scope (in-turn only)
 ///
 /// This implements the IN-TURN interception part legacy `execute_turn` actually
 /// exercises: a PRE-EXISTING trap flag on the opponent forfeits the trapped mon's
 /// action. The turn-counter lifecycle (`apply_trapping` setting `num_attacks_left`
 /// on hit, decrementing it across turns, auto-repeating the trapping move, and the
 /// end-of-turn trap chip) flows through the move-EFFECT dispatch + multi-turn
-/// machinery — cross-turn state that is slice 6 territory (the harness move is
-/// `NoAdditionalEffect`, so `execute_turn` never invokes `apply_trapping` here).
+/// machinery — cross-turn state this harness does not re-home (slice 6 covers only
+/// Thrash/Fly/recharge lock-in; production models trapping in `pokered_rules`,
+/// e.g. `trapping_lockin`). The harness move is `NoAdditionalEffect`, so
+/// `execute_turn` never invokes `apply_trapping` here.
 /// The scenarios therefore PRE-SET the trap volatile + turn counter and assert the
 /// in-turn forfeit + counter at parity with the legacy trapped gate.
 ///

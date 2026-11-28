@@ -5,6 +5,6 @@ edition = "2021"
 description = "Compile-check a map's script.scene and regenerate its script_config.json from the .scene (story-translation workflow)"
 
 [dependencies]
-# jrpg engine crates are consumed via git (see repo README / docs for how to
-# switch the engine URL once the real hosting is chosen).
+# dotzuki engine crates are consumed via pinned git revisions; keep this rev in
+# sync with the workspace's other dotzuki-* dependencies.
 dotzuki-engine-dsl = { git = "https://github.com/liuyanghejerry/dotzuki", rev = "b8cdd36ea6053237594bca21471df650445a3d84" }

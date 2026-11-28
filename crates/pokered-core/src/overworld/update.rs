@@ -1698,9 +1698,8 @@ impl<G: GameData<Tileset = TilesetId>> OverworldScreen<G> {
         // Trainer line-of-sight detection: runs every frame during normal gameplay.
         // When a trainer spots the player, run the ENGAGE INTRO first
         // (CheckFightingMapTrainers, home/trainers.asm:129-159): "!" bubble →
-        // trainer walks up to the player → THEN the battle. The intro state
-        // replaces the instant-battle path; `pending_trainer_battle` is set
-        // when the intro completes.
+        // trainer walks up to the player → THEN the battle.
+        // `pending_trainer_battle` is set when the intro completes.
         // The engage guard mirrors BIT_SEEN_BY_TRAINER (trainers.asm): while a
         // spotted trainer's before-battle text is showing, the sight check must
         // not re-fire for it (or any other trainer) — the player is frozen.

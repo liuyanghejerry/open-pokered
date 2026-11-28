@@ -19,11 +19,11 @@
 //! | Paralysis  | 90              | 9            | 1 byte iff paralyzed |
 //!
 //! Trapped (3), Flinch (4), Recharge (5), Disabled-counter (6) and
-//! Disabled-move (8) are **STUBBED** — not wired in this slice. The relative
+//! Disabled-move (8) are not wired in this slice. The relative
 //! `order` of the four implemented handlers reproduces their ASM positions
 //! exactly (`Sleep < Freeze < Confusion < Paralysis`), and the gaps in the
-//! numbering are reserved so a later slice slots the stubs in without
-//! renumbering.
+//! numbering are reserved so later statuses slot in without renumbering
+//! (slices 4 and 7 added Trapped at 30 and Flinch at 40 this way).
 //!
 //! ## The parity contract (identical to slice 1)
 //!

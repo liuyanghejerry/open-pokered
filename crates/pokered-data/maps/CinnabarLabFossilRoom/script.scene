@@ -2,16 +2,16 @@
 // (scripts/CinnabarLabFossilRoom.asm, engine/events/cinnabar_lab.asm,
 // text/CinnabarLabFossilRoom.asm) to the real Game DSL API surface.
 //
-// Scientist 1 is the fossil-revive doctor. There is no fossil-revive API, so the
-// minigame (filtered-bag fossil menu + RemoveItemByID + delayed GivePokemon) is
-// approximated with real primitives: a @choice over the fossils the player holds,
-// takeItem the chosen fossil, then a "go for a walk" pass that revives it into the
+// Scientist 1 is the fossil-revive doctor. The minigame (filtered-bag fossil menu
+// + RemoveItemByID + delayed GivePokemon) is built from real primitives: filterBag
+// over the fossils the player holds, a YES/NO @choice, takeItem the chosen fossil,
+// then a "go for a walk" pass that revives it into the
 // matching POKeMON on the next visit (DOME->KABUTO, HELIX->OMANYTE, AMBER->AERODACTYL).
 //
 // Scientist 2 runs the TRADE_FOR_SAILOR in-game trade (give PONYTA, get SEEL/SAILOR),
 // fully implemented via tradePokemon() — it removes PONYTA from the party, adds
 // SEEL nicknamed SAILOR, and returns false on the wrong-mon path. See the
-// tradePokemon call in talkScientist2 below (line 152).
+// tradePokemon call in talkScientist2 below.
 
 game_scene CinnabarLabFossilRoom {
   // ── Scientist 1 (npc 1) — fossil resurrection doctor ───────────────────

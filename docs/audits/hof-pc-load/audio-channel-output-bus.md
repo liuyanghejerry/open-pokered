@@ -1,10 +1,11 @@
 # Channel-helper APU stores
 
-> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见[审计材料约定](../README.md)。
+> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见 [AGENTS.md 验证与证据约定](../../../AGENTS.md#validation-and-evidence)。
 
 
-HoF PC picture loading remains **confirmed unfixed / unwired**. These retained
-helper continuations now expose their actual APU stores alongside the owning CPU
+These components are not wired into the HoF PC picture load, which now ships as
+a fixed `LEAGUE_HOF_LOAD_FRAMES` whiteout ([current status](README.md#current-status)).
+These retained helper continuations now expose their actual APU stores alongside the owning CPU
 instruction. They do not yet schedule a complete audio frame or drive Game/APU.
 Instruction association is verified; subinstruction hardware bus timing is not.
 

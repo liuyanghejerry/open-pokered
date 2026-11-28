@@ -1,6 +1,7 @@
 /**
  * Utility for extracting and providing mock values for template variables
- * found in UI layout JSON files (crates/pokered-data/ui_layouts/*.json).
+ * found in UI layout JSON (compiled from crates/pokered-data/ui_layouts/*.gui,
+ * or a legacy v1 JSON baseline under ui_layouts/v1/).
  *
  * Template variables are strings like {name}, {balance}, {items} that appear
  * in element values within layout JSON. This module can:

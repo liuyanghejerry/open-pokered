@@ -7,18 +7,21 @@ in our Game DSL, using ONLY the real API surface below. Then self-verify.
 - Original event logic: `<original-disassembly>/scripts/<Map>.asm`
 - Original dialogue: `<original-disassembly>/text/<Map>.asm` (and `<Map>_2.asm` if present; some texts are in shared files — grep `text/` for a `_<Map>...Text::` label if missing)
 - Map objects (npc/sign ids, trainers, coords): `crates/pokered-data/maps/<Map>/map.json`
-- Current (usually BROKEN) port to replace: `crates/pokered-data/maps/<Map>/script.scene`
+- Existing port: `crates/pokered-data/maps/<Map>/script.scene`. Every shipped map is
+  already translated and exercised by the playthrough/scenario suites — edit it in
+  place and keep its working structure; only new maps start from scratch.
+  Good templates: `PewterGym` (gym leader), `OaksLab`, `Route10`.
 
 The original uses a `w<Map>CurScript` script-pointer state machine + `CheckEvent`/
 `SetEvent` flags + `*_TextPointers` (npc dialogue) + trainer headers (sight battles).
 
-## ⚠️ The current .scene files are BROKEN — do not trust them
-The earlier auto-converter emitted a HALLUCINATED API that never existed and throws
-at runtime: `startGymBattle`, `giveBadge(...)` as `giveBadge("X")` is fine but
-`startTrainerBattle`, `giveTM34`, `showTextChoice`, `startScriptedBattle`, and the
-`EVENT.X` member-access form (`getFlag(EVENT.BEAT_BROCK)` → `EVENT` undefined). You
-REWRITE to the real surface. Reuse the original's dialogue text and event logic, not
-the broken .scene's API calls.
+## APIs that do not exist
+Early auto-converted drafts used a HALLUCINATED API that never existed:
+`startGymBattle`, `startTrainerBattle`, `giveTM34`, `showTextChoice`,
+`startScriptedBattle`, and the `EVENT.X` member-access form
+(`getFlag(EVENT.BEAT_BROCK)` → `EVENT` undefined). Never use them. The build's
+scene capability check (`validate_scene_capabilities` in
+`crates/pokered-data/build.rs`) rejects any unknown game function.
 
 ## DSL syntax
 ```
@@ -26,19 +29,21 @@ game_scene <Map> {
   @storyline("talkName") {
     @trigger(map = "<Map>", npc = <id>)          // bind to an npc (map.json npcs[].textId)
     @if (getFlag("EVENT_X") && !getFlag("EVENT_Y")) {
-      @speaker("") { "Line one\nLine two" }       // Gen1 dialogue: ALWAYS empty speaker (no name prefix)
+      @speaker("") { @t("Line one\nLine two", "第一行\n第二行") }   // Gen1 dialogue: ALWAYS empty speaker (no name prefix)
       setFlag("EVENT_Z")
       giveItem("POTION", 1)
     } @else {
-      @speaker("") { "Other text" }
+      @speaker("") { @t("Other text", "其他文本") }
     }
   }
-  @storyline("signName") { @trigger(map="<Map>", sign = <id>) @speaker(""){ "sign text" } }
+  @storyline("signName") { @trigger(map="<Map>", sign = <id>) @speaker(""){ @t("sign text", "告示牌") } }
   @storyline("coordName") { @trigger(map="<Map>", name = "coordTriggerName") ... }
   @load { ... runs on map entry ... }              // only if the original has on-enter logic
 }
 ```
 Rules:
+- **All player-facing text is bilingual: `@t("english", "中文")`.** Preserve existing
+  English text byte-for-byte; check with `scripts/verify_scene_translations.py`.
 - **Assignment is `name = expr`** (NO `let` — `let` parses as a stray command). Use it
   to capture a battle result: `result = startBattle("OPP_X")`.
 - **Conditions/args calls auto-namespace to `game.`** — write `getFlag("X")`, not `game.getFlag`.
@@ -50,30 +55,38 @@ Rules:
 - **`@speaker` is fixed to player-initiated dialogue** — talking to an NPC
   (`@trigger` `npc` binding), A-advanced. **Cutscene speech uses `@say("Name")`**:
   an auto-triggered storyline (`@load` / coord) where NPCs talk in sequence,
-  e.g. `@say("OAK") { "Hey!" }`. Both compile to `game.showText(...)` — the
+  e.g. `@say("OAK") { "Hey!" }`. Both produce the same textbox — the
   distinction is semantic, so a scripted storyline never looks like a talk
   handler (and vice versa).
 - **`@choice { @option("YES"){...} @option("NO"){...} }`** for YesNoChoice / showChoice.
 - Bare commands are awaited automatically. A `@storyline` body is a sequence of statements.
 
-## Real API surface (ONLY these exist; anything else ReferenceErrors)
+## API surface
+The authoritative list is the union of dotzuki's generic `core_host` catalog
+(movement, rendering, audio, flags, position, localization) and pokered's
+Pokémon-specific catalog in `crates/pokered-data/src/script_function_catalog.rs`;
+anything else fails the build. API typings for the common calls:
+`scripts/types/game.d.ts`. Frequently used:
+
 Queries (return a value, usable in `@if`/assignment):
-`getFlag(name)`→bool, `hasItem(constName)`→bool, `getMoney()`→num, `hasMoney(n)`→bool,
-`getPokedexOwnedCount()`→num, `getPlayerFacing()`→"up"|"down"|"left"|"right", `getRivalStarter()`→0|1|2,
-`getPlayerPosition()`→{x,y},
+`getFlag(name)`→bool, `hasItem(constName)`→bool, `hasBadge(...)`, `getMoney()`→num, `hasMoney(n)`→bool,
+`getCoins()`, `hasCoins(n)`, `getPokedexOwnedCount()`→num, `getPlayerFacing()`→"up"|"down"|"left"|"right",
+`getRivalStarter()`→0|1|2, `getPlayerPosition()`→{x,y},
 `getPlayerX()`→num, `getPlayerY()`→num (scalar accessors — the DSL has no member access).
 Effects (await):
 `setFlag(name)`, `resetFlag(name)`, `giveItem(constName, qty)`, `takeItem(constName, qty)`,
-`giveMoney(n)`, `takeMoney(n)`, `giveBadge("BOULDERBADGE".."EARTHBADGE")`,
+`giveMoney(n)`, `takeMoney(n)`, `giveCoins(n)`, `takeCoins(n)`, `giveBadge("BOULDERBADGE".."EARTHBADGE")`,
 `givePokemon(species, level)`, `startBattle("OPP_<CLASS><N>")`→"win"|"lose"|"draw",
-`heal()`, `warpTo(map, x, y)`, `openShop(...)`, `openNamingScreen(...)`,
+`startWildBattle(...)`, `staticEncounter(...)`,
+`heal()`, `warpTo(map, x, y)`, `openShop(...)`, `openPC(...)`, `openNamingScreen(...)`,
 `showPokedexEntry(species)`, `showEmotionBubble(...)`, `playMusic(id)`, `playSound(id)`,
 `stopMusic()`, `fadeOutMusic()`, `fadeScreen(...)`, `playCry(species)`,
 `moveNpc(toggleId, [[x,y],...])`, `moveNpcTo(...)`, `movePlayer([[x,y],...])`, `movePlayerTo(x,y)`,
 `movePlayerRelative([[dx,dy],...]|["down",...])` (relative steps; direction strings allowed),
 `faceNpc(toggleId, dir)`, `facePlayer(dir)`, `followNpc(...)`,
 `showObject(idx)`, `hideObject(idx)`, `showObjectByName(toggleId)`, `hideObjectByName(toggleId)`,
-`setNpcFrame(...)`, `setNpcPosition(...)`, `setJoyIgnore(mask)`, `clearJoyIgnore()`, `delay(frames)`.
+`setNpcFrame(...)`, `setNpcPosition(...)`, `setJoyIgnore(mask)`, `clearJoyIgnore()`, `delay(frames)`,
+`replaceTileBlock(blockX, blockY, blockId)`.
 Item const names are SCREAMING_SNAKE (POTION, POKE_BALL, OAKS_PARCEL, SILPH_SCOPE, LIFT_KEY,
 TM34, HM01, ...). Trainer ids: `OPP_<SCREAMING_CLASS><party+1>` (e.g. `OPP_BROCK1`,
 `OPP_JR_TRAINER_M3`, `OPP_RIVAL1`).
@@ -94,7 +107,7 @@ TM34, HM01, ...). Trainer ids: `OPP_<SCREAMING_CLASS><party+1>` (e.g. `OPP_BROCK
 - **Item gate (key item / hidden item):** `@if (hasItem("SILPH_SCOPE")) { ... }`; ground items:
   coord/onLoad → giveItem + setFlag(picked).
 - **NPC dialogue / signs:** straightforward @speaker, branch on story flags as the original does.
-- **Doors / switches / Card-Key gates (`replaceTileBlock` — NOW SUPPORTED).** The original
+- **Doors / switches / Card-Key gates (`replaceTileBlock`).** The original
   opens a door by swapping a map block: a routine (often `<Map>SetDoorTile` / a gate or
   coord callback, re-run on map load) does `CheckEvent FLAG` → pick a block id (closed vs
   open) → `ld [wNewTileBlockID], a` → `lb bc, Y, X` → `predef ReplaceTileBlock`. Translate it:
@@ -111,22 +124,30 @@ TM34, HM01, ...). Trainer ids: `OPP_<SCREAMING_CLASS><party+1>` (e.g. `OPP_BROCK
   - Examples to mine: VermilionGym `SetDoorTile` (door at X2,Y2, open=5/closed=36, flag
     EVENT_2ND_LOCK_OPENED), Silph Co Card-Key gate callbacks, Victory Road Strength-boulder
     switches, Elite-Four room exit-locks, Game Corner hidden-stairs poster.
-  - The forced-movement / spinner / teleport / invisible-wall puzzles still have NO API —
-    keep those stubbed; only the BLOCK-swap doors are now wireable.
+- **Spinner / forced-movement tiles** are engine-driven (the overworld's spinner-tile
+  movement), not scripted — see the `RocketHideoutB2F` header comment. The scene only
+  carries the surrounding dialogue, items and flags.
 
-## Stub policy (per the user's "stub side minigames" decision)
-For mechanics with no API yet — elevator floor menu, Game Corner slots/coins, Safari Zone
-game, in-game trades, fossil revive, daycare, Silph Scope ghost reveal, forced-movement
-spinner tiles, cross-map object/flag writes, link/cable-club — do NOT call a non-existent API
-(it ReferenceErrors). Instead: translate the DIALOGUE faithfully and either (a) approximate
-with real primitives (a trade → `givePokemon` + dialogue; an elevator → `warpTo` a fixed
-floor; a received-item → `giveItem`), or (b) skip the mechanic with a `// TODO: <mechanic>
-needs <api>` comment. A faithful-dialogue + working-approximation + TODO is the goal; a
-broken call is not.
+## Side mechanics
+Side mechanics have dedicated API calls; copy the pattern from the map that already
+uses it instead of approximating:
+- Elevators — `elevatorMenu(...)` (CeladonMartElevator, RocketHideoutElevator, SilphCoElevator).
+- In-game trades — `tradePokemon(...)` (e.g. CeruleanTradeHouse, CinnabarLabTradeRoom).
+- Fossil revive — `filterBag` / `takeItem` / `givePokemon` (CinnabarLabFossilRoom).
+- Day-Care — `depositDaycare` / `withdrawDaycare` / `getDaycare*` (Daycare).
+- Game Corner — `openSlots()` and the coin calls (GameCorner).
+- Cable Club — `linkStart(...)` (Poké Center receptionists, TradeCenter, Colosseum).
+- Legendary / static Pokémon — `staticEncounter(...)` (PowerPlant, SeafoamIslandsB4F, …).
+- Safari Zone — SafariZoneGate handles the join fee and leaving; the 500-step /
+  30-ball hunt and Safari battle mode are engine-side.
+
+If the original truly needs a mechanic with no API yet, do NOT call a non-existent
+function (the build rejects it): translate the dialogue faithfully, approximate with
+real primitives where possible, and leave a `// TODO: <mechanic> needs <api>` comment.
 
 ## Output + self-verify (REQUIRED)
-1. Write the new `maps/<Map>/script.scene` (replace the broken one). Keep a 1-2 line header
-   comment noting it was translated from the disassembly.
+1. Write `maps/<Map>/script.scene`. Keep a 1-2 line header comment noting it was
+   translated from the disassembly.
 2. If the gym-leader pattern applies, edit `maps/<Map>/map.json` to set the leader npc
    `isTrainer:false`.
 3. Run the PRE-BUILT binary directly (do NOT use `cargo run` — concurrent cargo

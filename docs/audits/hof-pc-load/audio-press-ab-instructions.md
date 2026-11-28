@@ -1,10 +1,11 @@
 # Retained finite PressAB body
 
-> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见[审计材料约定](../README.md)。
+> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见 [AGENTS.md 验证与证据约定](../../../AGENTS.md#validation-and-evidence)。
 
 
-HoF PC picture loading remains **confirmed unfixed / unwired**. This component
-executes CPU work only: no native tick, APU timestamp scheduling, complete audio
+This component is not wired into the HoF PC picture load, which now ships as a
+fixed `LEAGUE_HOF_LOAD_FRAMES` whiteout ([current status](README.md#current-status)).
+This component executes CPU work only: no native tick, APU timestamp scheduling, complete audio
 frame, IRQ return or Game hookup is provided.
 
 `PressAbInstructions` retains the complete supported confirmation-tone

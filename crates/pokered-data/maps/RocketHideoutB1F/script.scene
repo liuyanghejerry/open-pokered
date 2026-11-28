@@ -5,7 +5,7 @@
 // DIALOGUE ONLY (pre-battle taunt vs after-battle, branched on
 // EVENT_BEAT_ROCKET_HIDEOUT_1_TRAINER_n). NPCs 6-7 are ground-item Poke Balls
 // (ESCAPE_ROPE, HYPER_POTION). The original door-callback opens a locked door once
-// the 5th grunt (TRAINER_4) is beaten via a tile-block replace — see @load stub.
+// the 5th grunt (TRAINER_4) is beaten via a tile-block replace — see @load.
 
 game_scene RocketHideoutB1F {
   // ── On-enter door callback (RocketHideoutB1FDoorCallbackScript) ──────────

@@ -11,8 +11,9 @@ config:
     curve: basis
 ---
 flowchart TB
-%% Direct in-workspace normal Cargo dependencies for the v0.7.1 engine migration.
-%% Optional edges are dashed. No transitive/dev dependencies; external engine summarized.
+%% Direct normal Cargo dependencies between root-workspace crates (the standalone
+%% crates/pokered-gba workspace is omitted). Optional edges are dashed. No
+%% transitive/dev dependencies; external engine summarized.
   subgraph platform["平台与编排"]
     pokered_app["pokered-app"]
     pokered_web["pokered-web"]
@@ -24,6 +25,7 @@ flowchart TB
     pokered_layout_preview["pokered-layout-preview"]
     pokered_ui_preview["pokered-ui-preview"]
     pokered_debug_server["pokered-debug-server"]
+    pokered_agent["pokered-agent"]
     scene_apply["scene_apply"]
   end
   subgraph services["游戏模块"]
@@ -35,29 +37,39 @@ flowchart TB
   subgraph content["内容数据"]
     pokered_data["pokered-data"]
   end
+  subgraph foundation["平台原语"]
+    pokered_platform["pokered-platform"]
+  end
   pokered_mobile --> pokered_app
   pokered_mobile --> pokered_core
   pokered_mobile --> pokered_renderer
+  pokered_app --> pokered_agent
   pokered_app --> pokered_audio
   pokered_app --> pokered_core
   pokered_app --> pokered_data
   pokered_app -. "optional" .-> pokered_debug_server
   pokered_app --> pokered_renderer
   pokered_app --> pokered_ui
+  pokered_agent --> pokered_core
+  pokered_agent --> pokered_data
   pokered_core --> pokered_data
+  pokered_core --> pokered_platform
+  pokered_data --> pokered_platform
   pokered_renderer --> pokered_core
   pokered_renderer --> pokered_data
+  pokered_renderer --> pokered_platform
   pokered_runner_web --> pokered_app
   pokered_runner_web --> pokered_core
   pokered_runner_web --> pokered_data
   pokered_runner_web --> pokered_renderer
+  pokered_tui --> pokered_app
   pokered_tui --> pokered_audio
   pokered_tui --> pokered_core
   pokered_tui --> pokered_data
   pokered_tui --> pokered_renderer
-  pokered_tui --> pokered_ui
   pokered_ui --> pokered_core
   pokered_ui --> pokered_data
+  pokered_ui --> pokered_platform
   pokered_ui --> pokered_renderer
   pokered_ui_preview --> pokered_core
   pokered_ui_preview --> pokered_data
@@ -68,7 +80,7 @@ flowchart TB
   pokered_web --> pokered_renderer
 
   editor["pokered-editor · Vue / Vite / Electron"]
-  dotzuki["外部 dotzuki-* · Cargo Git v0.7.1<br/>各 crate 按职责直接引入，未展开引擎内部依赖"]
+  dotzuki["外部 dotzuki-* · Cargo Git 固定 revision（基于 v0.10.1）<br/>各 crate 按职责直接引入，未展开引擎内部依赖"]
   editor -. "试玩 / 注入" .-> pokered_runner_web
   editor -. "当前布局预览 / DSL 编译" .-> pokered_layout_preview
   editor -. "编辑内容（磁盘 / 浏览器覆盖）" .-> pokered_data
@@ -82,6 +94,6 @@ flowchart TB
   classDef data fill:#FFF9EE,stroke:#E9D7B6,color:#95631D
   classDef external fill:#EAF0F8,stroke:#CAD6E6,color:#172B45
   class pokered_core game
-  class pokered_runner_web,pokered_layout_preview,pokered_ui_preview,pokered_debug_server,scene_apply,editor tooling
-  class pokered_data data
+  class pokered_runner_web,pokered_layout_preview,pokered_ui_preview,pokered_debug_server,pokered_agent,scene_apply,editor tooling
+  class pokered_data,pokered_platform data
   class dotzuki external

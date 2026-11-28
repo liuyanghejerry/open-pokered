@@ -1,4 +1,4 @@
-//! Source caller contracts ported onto current master. This source has not yet been tested.
+//! Source caller contracts ported onto current master.
 use super::*;
 use crate::pokemon::stats::create_pokemon_with_moves;
 

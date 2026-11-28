@@ -1,9 +1,7 @@
 //! Overworld system — map loading, player movement, collision, and map connections.
 //!
-//! Implements M4.1 (地图加载和瓦片渲染) and M4.2 (玩家移动和碰撞检测)
-//! of the Rust rewrite plan. This module provides the core data types,
-//! loading functions, collision detection, and player movement for
-//! the game's overworld map system.
+//! This module provides the core data types, loading functions, collision
+//! detection, and player movement for the game's overworld map system.
 
 pub mod bookshelf;
 mod bill_pokemon_list;

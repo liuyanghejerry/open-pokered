@@ -1,6 +1,6 @@
 # Shared native audio admission
 
-> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见[审计材料约定](../README.md)。
+> 存储说明：逐帧录制、压缩日志和配套运行报告已移出版本库。下文的录制文件名及哈希仅描述历史验证；复现输出请放在 `.task-tmp/` 或仓库之外，完成后清理。见 [AGENTS.md 验证与证据约定](../../../AGENTS.md#validation-and-evidence)。
 
 
 The complete source ISR needs to refuse work before a native audio update, then
@@ -43,7 +43,8 @@ continuation, and aggregate work cycles do not establish precise port-write/APU
 timing or cross-budget execution. No clock/IRQ/wake or serializable instruction
 progress is owned here. The GBA AudioOutput still uses its existing physical
 VBlank catch-up; its source-owner bridge remains unfinished. Nothing is wired
-into PokemonGame and the actual Hall of Fame loading gap remains unfixed.
+into PokemonGame; the HoF PC picture load instead ships as a fixed
+`LEAGUE_HOF_LOAD_FRAMES` whiteout ([current status](README.md#current-status)).
 
 Next work must provide FadeOutAudio/audio dispatch and real retained instruction
 work/once-only outcomes, playtime/input/IRQ return, canonical common runtime

@@ -6,13 +6,14 @@
 //! scoring stays game-side: this module delegates to the existing
 //! [`choose_moves`] scorer and its [`MoveChoiceResult`], reproducing the exact
 //! selection that [`pick_move`](MoveChoiceResult::pick_move) /
-//! `BattleScreen::pick_enemy_move` make today.
+//! `BattleScreen::pick_enemy_move_impl` make.
 //!
 //! ## Why a separate provider type
 //!
-//! pokered's battle engine (`battle/state.rs`) is standalone and does **not**
-//! implement the engine's [`BattleProvider`] yet. The engine's
-//! `BattleAiProvider: BattleProvider` supertrait therefore needs *some* provider
+//! pokered's production battle provider
+//! ([`PokeredRules`](crate::battle::pokered_rules::PokeredRules)) carries the full
+//! effect-stack surface. The engine's
+//! `BattleAiProvider: BattleProvider` supertrait needs *some* provider
 //! to hang the AI on. [`TrainerAiProvider`] is a thin, AI-only provider: its
 //! associated types mirror the game's (`Move = MoveId`, `Species = Species`,
 //! …), and only [`score_action`](BattleAiProvider::score_action) /

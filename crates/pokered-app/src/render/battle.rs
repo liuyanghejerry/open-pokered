@@ -61,7 +61,7 @@ const FLASH_SCREEN_PALETTE: [[u8; 4]; 12] = [
     [3, 3, 3, 2], // Step 1:  dc 3,3,3,2  (darker)
     [3, 3, 3, 3], // Step 2:  dc 3,3,3,3  (all black)
     [3, 3, 3, 2], // Step 3:  dc 3,3,3,2  (slightly lighter)
-    [3, 3, 2, 1], // Step 4:  dc 3,3,2,1  (darken) ← was missing
+    [3, 3, 2, 1], // Step 4:  dc 3,3,2,1  (darken)
     [3, 2, 1, 0], // Step 5:  dc 3,2,1,0  (normal-ish)
     [2, 1, 0, 0], // Step 6:  dc 2,1,0,0  (bright)
     [1, 0, 0, 0], // Step 7:  dc 1,0,0,0  (brighter)

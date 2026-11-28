@@ -49,7 +49,7 @@ crates/
 └── scene_apply/           # Story-translation helper: .scene → script_config.json
 tools/pokered-editor/      # Pokémon-specific Vue/Vite editor suite + Electron shell
 scripts/                   # Python data-extraction/verification helpers + fetch-gfx.sh
-docs/                      # Reference notes (NPC dialogue transcripts, move anims, fidelity)
+docs/                      # Development/platform guides, design references, audits, regression evidence
 ```
 
 The game's graphics live at `gfx/` (PNG/2bpp asset dumps from the original game, consumed by conversion tools, embedded at build time, and loaded at runtime). This directory is **not committed** — it is a byte-for-byte copy of [`pret/pokered`](https://github.com/pret/pokered)'s `gfx/` tree, fetched on demand and gitignored. **Run `scripts/fetch-gfx.sh` once after cloning** — it is required before *any* build, because `pokered-data` embeds `gfx/blocksets/*.bst` via `include_bytes!` (a missing `gfx/` fails compilation, not just wasm/android/ios packaging). See `docs/gfx-assets.md`.
@@ -73,10 +73,11 @@ cargo test -- --nocapture                       # show println! output
 # Benchmarks (Criterion)
 cargo bench -p pokered-core
 
-# WASM
+# WASM (wasm-bindgen + Vite host page; see crates/pokered-web/README.md)
 rustup target add wasm32-unknown-unknown        # once
-cargo install cargo-run-wasm                    # once
-cargo run-wasm -p pokered-web                   # build + serve in browser
+cargo install wasm-bindgen-cli --version <wasm-bindgen version in Cargo.lock> --locked  # once
+crates/pokered-web/dev.sh                       # debug build + Vite dev server on :8080
+crates/pokered-web/build-web.sh release         # deployable site → crates/pokered-web/frontend/dist/
 ```
 
 ```bash
@@ -138,20 +139,29 @@ cargo run --release --bin pokered-app --features debug-server -- run --debug-por
 # frame control (unlike `run_frames`, which only schedules on the real-time loop).
 cargo run --release --bin pokered-app --features debug-server -- run --headless --debug-port 9000 --skip-intro --warp PalletTown,10,5
 
-# Determinism (agent M5): pin both RNG streams from boot with --seed, then
+# Determinism: pin both RNG streams from boot with --seed, then
 # fork/replay frames exactly via save_state/restore_state slots.
 cargo run --release --bin pokered-app --features debug-server -- run --headless --debug-port 9000 --skip-intro --seed 42
 ```
 
+Screen targets for `screenshot` / `dump-state --screen`: `gamefreak-splash
+copyright title main-menu oak overworld battle start-menu options save town-map
+slots elevator filter-bag diploma pokedex trainer-card pc naming hof credits
+safari-start`.
+
 ### TCP protocol and state inspection
 
 Debug-server protocol (JSON-line over TCP): `get_state`, `get_position`,
-`get_party`, `get_bag`, `get_flags`, `get_npcs`, `warp`, `press`,
-`press_sequence`, `run_frames`, `step_frames`, `save`, `set_flag`,
-`give_item`, `give_pokemon`, `start_wild_battle`, `get_agent_state`,
-`get_nearby`, `move_to`, `interact`, `interact_with`, `get_world_graph`,
-`find_world_route`, `travel_to`, `get_script_semantics`, `set_seed`,
-`save_state`, `restore_state`. `get_state` also reports
+`get_party`, `get_bag`, `get_flags`, `get_npcs`, `get_map`, `warp`, `press`,
+`press_sequence`, `press_timeline`, `run_frames`, `step_frames`,
+`wait_until`, `skip_dialogue`, `capture_frame`, `save`, `export_fixture`,
+`set_flag`, `give_item`, `give_pokemon`, `start_wild_battle`,
+`get_agent_state`, `get_nearby`, `move_to`, `interact`, `interact_with`,
+`get_world_graph`, `find_world_route`, `travel_to`, `get_script_semantics`,
+`set_seed`, `save_state`, `restore_state`. The generic commands come from the
+engine's `dotzuki_app::debug_server`; the game-specific ones are documented on
+`GameDebugCommand` in `crates/pokered-debug-server/src/protocol.rs`.
+`get_state` also reports
 `active_script_effect`, `script_awaiting_battle`, `player_movement_state`,
 `dialogue`, and battle phase/message. `get_agent_state` (optional `level`
 1-4 or `profile`) returns the typed `pokered-agent` semantic snapshot
@@ -163,14 +173,14 @@ reports `reached`/`blocked`/`interrupted`/`entered_battle`/
 `entered_dialogue`/`map_changed`; `interact` / `interact_with {id}`
 (face + A on an adjacent entity or a `get_nearby` id) report
 `dialogue`/`battle`/`nothing`/`blocked`/`not_found`/….
-`get_world_graph` (optional `maps` filter) exposes the M3 geographic
+`get_world_graph` (optional `maps` filter) exposes the geographic
 world graph (connections + warps, LAST_MAP candidates resolved);
 `find_world_route {from, to}` returns the map-level legs;
 `travel_to {map}` executes the route end-to-end (tile-level routing with
 warp transit, wild battles auto-run, trainer battles auto-fought) and
 reports `reached`/`blocked`/`entered_battle`/`interrupted`/
 `map_mismatch`/`blackout`/`invalid_target`. `get_script_semantics {map?}`
-returns the M4 static scene semantics (per-storyline flag/item/battle/
+returns the static scene semantics (per-storyline flag/item/battle/
 warp `reads`/`effects`; coverage summary when unscoped) — the generated
 event graph lives at `crates/pokered-data/story/graph.json` and the full
 payload at `target/agent/world_semantics.json`, both refreshed via
@@ -184,7 +194,7 @@ cleanly. A minimal Python client lives at `scripts/debug_drive.py`.
 
 ## Agent experiments
 
-The M6 experiment adapter builds on it at `scripts/openpokered/` — typed
+The experiment adapter builds on it at `scripts/openpokered/` — typed
 client, Gym-style env, task specs (`tasks/*.json`), run metrics
 (`target/agent/runs/*.jsonl`), skill actions, and a rule-based oracle
 planner. Run a task with `python3 scripts/openpokered/run_task.py
@@ -198,7 +208,7 @@ seed into `target/agent/runs/rq1/` with a SUMMARY.md pivot; unit tests:
 synchronous debug commands — wall-clock-insensitive frame determinism
 and ~10x lower command latency; `--speed N≥1` merely divides the
 16.7ms idle sleep).
-M7 adds world variants for generalization experiments (RQ3), as PURE
+World variants for generalization experiments (RQ3) are PURE
 DATA: `variants.py` copies `crates/pokered-data/maps/` and applies seeded
 mutations (encounter-table permutation, level-capped trainer re-rolls,
 wandering-NPC/item-ball relocation, bidirectionally-consistent door-warp
@@ -251,8 +261,6 @@ The earlier `run_story.py` supports independent `--strategy jev|code` and
 option seeds a level-100 Charizard and is not evidence of a fresh playthrough.
 Tests: `PYTHONPATH=scripts python3 -m unittest test_openpokered_autonomous test_openpokered_story test_openpokered_judgment test_playthrough_navigation test_openpokered_typesafe test_openpokered_planner`.
 
-Screen targets: `copyright title main-menu oak overworld battle start-menu options save`.
-
 ## Tooling outside Cargo
 
 - `tools/pokered-editor/` — Pokémon-specific Vue 3/Vite editor suite (`pnpm install && pnpm dev`, http://localhost:5173): map editor, save editor, trainer/Pokémon/move data editors, UI layout editor (WASM-backed WYSIWYG preview, understands `.gui` DSL), map script editor, pixel editor. Also includes an **AI assistant** (chat with read/propose tools, reviewable change proposals, scene/gui/data generation, AI sprite generation) with **loadable task skills** — playbooks under `tools/pokered-editor/skills/` (new map / new trainer / new Pokémon / save construction) that the agent pulls via its `read_skill` tool; drop a `<projectRoot>/skills/` dir in to add project-local ones — and an **Electron shell** (`pnpm electron:dev`, `pnpm electron:pack`).
@@ -292,10 +300,13 @@ scripting, save format), tooling, docs, tests, audio.
    cargo run --release --bin pokered-app -- screenshot --screen battle -o before.png -f 10
    cargo run --release --bin pokered-app -- screenshot-all -o shots/
    ```
-   Screen targets: `copyright title main-menu oak overworld battle
-   start-menu options save`. For input-dependent states, drive with the debug
-   server (`run --headless --debug-port` + `press_sequence` / `step_frames`;
-   see [pokered-debug](../.agents/skills/pokered-debug/SKILL.md)).
+   Screen targets are listed under [Debug CLI](#debug-cli)
+   (`overworld`, `battle`, `start-menu`, `town-map`, `pokedex`, `hof`, …).
+   For saved or input-dependent states, use `run --save/--snapshot/--warp
+   --screenshot <png>` (renders the startup state and exits), or drive with the
+   debug server (`run --headless --debug-port` + `press_sequence` /
+   `step_frames`, then `capture_frame`; see
+   [pokered-debug](../.agents/skills/pokered-debug/SKILL.md)).
 4. Commit the captures under `docs/screenshots/` (existing convention) and
    embed both images in the PR body, labeled `前` / `后` (before / after).
    For regression fixes, the "before" shot doubles as the bug evidence.

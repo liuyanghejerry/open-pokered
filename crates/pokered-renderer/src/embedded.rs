@@ -1,7 +1,8 @@
-//! Embedded assets for wasm32 targets
+//! Embedded assets for wasm32, Android and iOS targets (or any build with the
+//! `embedded-assets` feature).
 //!
 //! This module provides access to assets embedded at compile time using `include_bytes!`.
-//! For non-wasm32 targets, all functions return None/empty.
+//! For other targets (or when `gfx/` is absent), all functions return None/empty.
 
 // Include the auto-generated embedded assets code
 include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));

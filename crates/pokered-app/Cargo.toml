@@ -56,8 +56,8 @@ pokered-agent = { path = "../pokered-agent" }
 rand = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
-# Bare metal (GBA): spin locks for the single-threaded lazy statics
-# (render/slots.rs).
+# Bare metal (GBA): no target-specific dependencies (render/slots.rs keeps
+# its single-threaded tile cache in a plain static).
 [target.'cfg(target_os = "none")'.dependencies]
 
 # Hosted-only (std-bound) app dependencies. Bare-metal builds (GBA,
@@ -89,9 +89,9 @@ web-sys = { version = "0.3", features = [
 ] }
 
 # The BroadcastChannel link transport is engine-generic and lives in
-# dotzuki-web (its `link` feature); patched to the sibling dotzuki checkout
-# by the workspace root [patch]. Sub-table form keeps the existing wasm32
-# dependencies section above untouched.
+# dotzuki-web (its `link` feature), pinned to the same dotzuki Git revision
+# as the other dotzuki-* dependencies. Sub-table form keeps the existing
+# wasm32 dependencies section above untouched.
 [target.'cfg(target_arch = "wasm32")'.dependencies.dotzuki-web]
 git = "https://github.com/liuyanghejerry/dotzuki"
 rev = "b8cdd36ea6053237594bca21471df650445a3d84"

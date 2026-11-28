@@ -181,11 +181,10 @@ mod stack_slice6;
 mod stack_slice7;
 
 /// **P0 — the production RNG shim + two-mover + AI differential** (migration
-/// blueprint `15` §4/§5 P0). The make-or-break prerequisite: it proves the AI
-/// `pick_enemy_move` draw — which the production live loop
-/// `BattleScreen::execute_turn_with_move` draws FIRST (`mod.rs:1766`), STRICTLY
-/// BEFORE the `generate_turn_randoms` pre-roll (`mod.rs:1784`) — is a clean RNG
-/// PREFIX (NOT a mid-`TurnRandoms` interleave). The harness re-homes the REAL AI
+/// blueprint `15` §4/§5 P0). The migration prerequisite: it proves the AI
+/// enemy-move draw — which `BattleScreen::execute_turn_with_move` takes FIRST
+/// (`pick_enemy_move_impl`), before any turn RNG — is a clean RNG PREFIX (NOT a
+/// mid-turn interleave). The harness re-homes the REAL AI
 /// code (`move_choice_layers`/`choose_moves`/`pick_move`) over a shared
 /// `BattleRng`, lays the AI byte(s) at the front of ONE byte vector, drives both
 /// the legacy `execute_turn` oracle AND the `StackDriver` on it, and asserts
@@ -205,16 +204,11 @@ mod stack_p0_ai;
 /// `calculate_damage` stays the single damage authority (precomputed into
 /// `ctx.mv.damage`); `DealMoveDamage`/`ApplyTypeChart` are the declarative
 /// markers (the chart already rides the damage authority, so `ApplyTypeChart`
-/// folds neutral). Additive + DIFFERENTIAL-ONLY: the legacy `apply_move_effect`/
-/// `execute_turn` dispatcher stays the production oracle, untouched; this module
-/// only proves IDENTICAL `BattleState` + identical `rng.consumed()` vs legacy on
-/// real Gen-1 numbers (STAB super-effective / resisted / neutral, crit, 1/256
-/// miss, +1/+2 self-Boost with the −6..+6 clamp, self-heal). Bucket-A moves
-/// authored as DATA vs DEFERRED (Drain/Recoil/PayDay need a `lastDamage` /
-/// coin-award primitive) are reported in the module doc.
-///
-/// PRODUCTIONIZED (P6 flip): no longer `#[cfg(test)]` — the provider + `runtime`
-/// drive the live battle loop. The differential tests inside self-gate.
+/// folds neutral). The provider + [`pokered_rules::runtime`] drive the live
+/// battle loop (production `StackDriver`); the legacy `apply_move_effect`/
+/// `execute_turn` dispatcher is a test oracle only. The differential tests inside
+/// self-gate and assert IDENTICAL `BattleState` + identical `rng.consumed()` vs
+/// that oracle on real Gen-1 numbers.
 pub mod pokered_rules;
 
 /// Prepare the data-driven production battle rules on the current thread.
@@ -4679,8 +4673,8 @@ learn {learn_name}!")];
             None => return,
         };
 
-        // ════ P6: the whole turn runs through the stack engine ════
-        // pick_enemy_move (legacy AI) chose the enemy move above; both movers +
+        // ════ the whole turn runs through the stack engine ════
+        // pick_enemy_move_impl (the trainer AI) chose the enemy move above; both movers +
         // ordering + residual + the faint short-circuit then run in ONE StackDriver
         // call, and the resulting TurnLog is translated to the same paginated battle
         // text shown via the existing UI. The legacy execute_move dispatcher is
@@ -6387,7 +6381,8 @@ mod recharge_lifecycle_tests {
 }
 
 /// Trainer-AI item / X-item / Guard Spec / switch wiring on the live enemy turn
-/// (`take_enemy_ai_action` → `enemy_ai_action_inner`). The pure per-class decision
+/// (`decide_enemy_ai_action_to_state` → `apply_enemy_ai_action_to_state`, driven
+/// here through the test-only `enemy_ai_action_inner` wrapper). The pure per-class decision
 /// (`execute_ai_action`) is covered in `trainer_ai::ai_action`; these prove the
 /// game-side APPLICATION: the mutation lands on `bs.enemy`, the AI budget lifecycle,
 /// the switch target/refund, the guards, and one end-to-end pass through the

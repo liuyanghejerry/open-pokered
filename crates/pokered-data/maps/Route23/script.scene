@@ -7,8 +7,8 @@
 //   npc1 EARTHBADGE, npc2 VOLCANOBADGE, npc3 MARSHBADGE, npc4 SOULBADGE,
 //   npc5 RAINBOWBADGE, npc6 THUNDERBADGE, npc7 CASCADEBADGE.
 //
-// There is a badge-query API now (hasBadge); the talk handlers below predate it
-// and approximate "has badge X" with the gym-beaten event flag the corresponding
+// The talk handlers below approximate "has badge X" with the gym-beaten event
+// flag the corresponding
 // gym scene already sets (e.g. CASCADEBADGE <- EVENT_BEAT_MISTY). The on-step
 // row checks (guardRow* storylines, added after the sign) use hasBadge directly.
 // Passing a checkpoint sets the original EVENT_PASSED_*_CHECK flag. The

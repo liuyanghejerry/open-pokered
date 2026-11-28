@@ -9,8 +9,7 @@ license.workspace = true
 # Provides a backend-agnostic `Painter` trait + a closure-based `Ui` builder
 # in 8x8 tile units, with a `FrameBufferPainter` for the pixel backend used
 # by both pokered-app (native/web) and pokered-tui (which renders the same
-# FrameBuffer to terminal halfblocks; see ADR in
-# .sisyphus/plans/menu-layout-engine.md Appendix A.4).
+# FrameBuffer to terminal halfblocks).
 
 [dependencies]
 pokered-platform = { path = "../pokered-platform" }

@@ -17,12 +17,13 @@
 //!
 //! Breadth of the remaining ~70 `MoveEffect` variants (the other thresholds,
 //! Burn/Freeze/Paralyze side, the Up/Down primaries, OHKO, SpecialDamage, Pay Day,
-//! Conversion, Transform, Mimic, Metronome, Disable, …) is MECHANICAL follow-up:
-//! they reuse the SAME `DamagingHit` seam + the same draw-order contract this slice
-//! proves. SuperFang / special-damage are NOT homed: the production `execute_turn`
-//! does NOT wire them (`effects/mod.rs:190-191` returns `NoEffect` and
-//! `calc_and_apply_damage` has no SuperFang/special branch), so there is no
-//! `execute_turn` oracle to diff against — an HONEST finding, left as follow-up.
+//! Conversion, Transform, Mimic, Metronome, Disable, …) reuses the SAME
+//! `DamagingHit` seam + the same draw-order contract this slice proves; it is
+//! covered by the production `pokered_rules` provider and its differential tests,
+//! not here. SuperFang / special-damage are NOT homed in this slice: the legacy
+//! `execute_turn` oracle does NOT wire them (`apply_move_effect` returns
+//! `NoEffect` and `calc_and_apply_damage` has no SuperFang/special branch), so
+//! there is no `execute_turn` oracle to diff against.
 //!
 //! ## The post-damage event-chain (NO engine change)
 //!

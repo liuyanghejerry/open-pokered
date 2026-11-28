@@ -35,9 +35,8 @@ game_scene BillsHouse {
 
   // ── The PC / teleporter (sign 2 at tile 1,4) — Cell Separation System ──
   // The original has ONE interaction point: the hidden event at tile (1,4)
-  // facing up (hidden_events.asm BILLS_HOUSE -> BillsHousePC). The earlier
-  // binding put the separation on a bogus (5,4) sign — the audit had to use
-  // that empty tile to advance. Branches, per BillsHousePCScript:
+  // facing up (hidden_events.asm BILLS_HOUSE -> BillsHousePC). Branches, per
+  // BillsHousePCScript:
   //   - help agreed, separation not run: run it — human Bill appears inside
   //     the machine and walks out (BillsHouseBillExitsMachineScript), then
   //     EVENT_MET_BILL_2 / EVENT_MET_BILL;

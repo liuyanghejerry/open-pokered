@@ -1330,7 +1330,7 @@ mod tests {
             assert_eq!(w, frozen);
             assert_eq!(w.result(), None);
         }
-        // This formerly unsupported slide is a valid direct following-note
+        // A pitch slide ($EB) is a valid direct following-note
         // transfer. It must consume exactly the modifier, target and note.
         let mut work = StreamInstructions::new(input).unwrap();
         while !work.finished() {

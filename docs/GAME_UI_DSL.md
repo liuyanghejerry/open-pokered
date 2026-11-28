@@ -51,7 +51,7 @@ button(@t("CANCEL", "取消"))      { rect = {tx: 2, ty: 16, tw: 8, th: 1} }
 `@t("MONEY ${balance}", "金钱 ${balance}")`。
 
 > 在 `.scene` 脚本 DSL 中，`@t(...)` 同样可用于 `@speaker` 文本与 `@option`
-> 标签，编译为运行时的 `game.t("en", "zh")` 调用（见 `docs/JS_SCRIPT_I18N.md`）。
+> 标签，编译为运行时的 `game.t("en", "zh")` 调用（规则见 `AGENTS.md` 的 Translations 一节）。
 
 ---
 

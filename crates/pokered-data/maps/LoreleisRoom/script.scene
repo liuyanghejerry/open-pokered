@@ -9,12 +9,12 @@
 // CLOSED id $24=36 until EVENT_BEAT_LORELEIS_ROOM_TRAINER_0 is set, OPEN id $5=5
 // once Lorelei is beaten. Re-applied on @load from the flag and opened on victory.
 //
-// Stubbed mechanics: trying to leave early shows "Someone's voice: Don't run
+// "Don't run away" guard: trying to leave early shows "Someone's voice: Don't run
 // away!" and shoves the player back — a single-step PAD_UP push-back wired via
-// coordEvents on ALL FOUR entrance tiles (4,10)/(5,10)/(4,11)/(5,11) +
+// coordEvents on the (4,10)/(5,10) row in front of the exit warps +
 // movePlayerRelative, running before and after Lorelei is beaten (the original
-// DefaultScript has no beat gate). The exit warp tiles (4,11)/(5,11) are
-// covered by the same guard, so the player cannot walk back out of the room.
+// DefaultScript has no beat gate). The warp tiles (4,11)/(5,11) themselves carry
+// no trigger (see the storyline comment below).
 
 game_scene LoreleisRoom {
   // ── On entry: auto-walk the player up into the room ────────────────────

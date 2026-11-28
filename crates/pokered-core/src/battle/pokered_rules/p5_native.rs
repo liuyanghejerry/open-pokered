@@ -4,17 +4,19 @@
 //!
 //! ## What P5 is (and is NOT)
 //!
-//! P5 is **ADDITIVE and DIFFERENTIAL-ONLY**. The legacy
+//! P5 began as an additive differential tier: the legacy
 //! [`field_effects`](crate::battle::effects::field_effects) /
 //! [`special_effects`](crate::battle::effects::special_effects) /
 //! [`multi_turn_effects`](crate::battle::effects::multi_turn_effects) `apply_*`
-//! functions stay **THE ORACLE**, untouched; the production loop is untouched
-//! (the swap is P6). This module adds **game-side native handlers** that
+//! functions stay **THE ORACLE** (test-only). This module holds **game-side
+//! native handlers** that
 //! reproduce each effect's legacy semantics — including its specific Gen-1 bug —
 //! operating on the engine [`BattleState`](EngineState) + the
 //! [`PokeVolatile`](super::PokeVolatile) arena, and the differential tests
 //! (`tests.rs`, the `p5_*` block) assert the native handler produces a state
-//! IDENTICAL to the legacy `apply_*` oracle's, field by field.
+//! IDENTICAL to the legacy `apply_*` oracle's, field by field. The production
+//! provider uses the residual handlers here (burn/poison/Toxic/Leech Seed);
+//! other live move handlers are in `pokered_rules/mod.rs`.
 //!
 //! ## The engine stays 100% game-agnostic
 //!
@@ -43,12 +45,11 @@
 //! | JumpKick crash | [`jump_kick_crash`] (on `Event::OnMiss`) | crash 1 HP on a miss (the on:Miss seam) |
 //!
 //! The cross-turn LOCK-IN multi-turn group (Charge/Fly/Trapping/Thrash/HyperBeam/
-//! Bide) + the reactive Counter/Rage are **already POC-proven** in the
-//! `stack_parity` slice 6 (the `forced_action` seam + the `EffectState` arena);
-//! re-authoring them in this differential harness is deferred to **P5b** (see the
-//! returned findings) — the lowest-value, highest-coupling part, already green.
+//! Bide) + the reactive Counter/Rage are not re-authored here: they live as
+//! `PokeVolatile` lock-ins + native handlers in `pokered_rules/mod.rs` (the
+//! `forced_action` seam), first POC-proven in `stack_parity` slice 6.
 
-// PRODUCTIONIZED (P6 flip): the native handlers compile in non-test builds. Test
+// The native handlers compile in non-test builds. Test
 // scratch helpers (reset_p5_scratch, set_last_move, …) become unused in production
 // → covered by allow(dead_code).
 #![allow(dead_code)]

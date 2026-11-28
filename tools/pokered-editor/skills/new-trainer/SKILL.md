@@ -42,7 +42,7 @@ Trainer data lives in `crates/pokered-data/trainers/<Class>.json` — one file p
      - `trainer_class_name()` — the SCREAMING display name shown in battle ("<NAME> wants to battle!");
      - `parse_trainer_id()` — map the SCREAMING name to the new variant so `startBattle("OPP_<NAME>1")` resolves.
    - `crates/pokered-data/build.rs` — append the class to `CLASS_ORDER` **last** (the array order IS the enum order).
-   - `crates/pokered-app/src/render/battle_i18n.rs` — add the Chinese name to `trainer_class_zh`.
+   - `crates/pokered-data/src/battle_text.rs` — add the Chinese name to `trainer_class_zh` (re-exported to the renderer through `crates/pokered-app/src/render/battle_i18n.rs`).
    - Sprite: add `gfx/trainers/<file>.png` (a battle pic). Until then, point `sprite_name()` at an existing sprite.
 
 ## Placing the trainer on a map

@@ -63,7 +63,7 @@ JSON-lines over TCP (`scripts/debug_drive.py` is a minimal client):
 from debug_drive import DebugClient
 d = DebugClient(9000)
 d.cmd(cmd="give_pokemon", species="Mewtwo", level=70)
-d.cmd(cmd="give_item", item="MASTER_BALL", quantity=3)
+d.cmd(cmd="give_item", item="MASTER_BALL", qty=3)
 d.cmd(cmd="set_flag", name="EVENT_BEAT_BROCK", value=True)
 d.cmd(cmd="warp", map="CeruleanCity", x=14, y=8)
 d.cmd(cmd="save")                      # persist from inside the running game

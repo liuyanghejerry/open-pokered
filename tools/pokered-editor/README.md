@@ -1,6 +1,6 @@
 # Pokered Editor 使用说明
 
-workspace 游戏编辑器，集成了地图编辑（248 张地图）、训练师队伍编辑、Pokemon/招式数据编辑和存档构造功能。包括 Map（地图查看/编辑）、Script（脚本编辑）、Save（存档状态构造）、Trainer（训练师队伍编辑）、Pokemon（宝可梦数据编辑）、Move（招式数据编辑）、Layout（UI布局编辑）、Pixel（像素画编辑）八个标签页。
+open-pokered 的 Pokémon Red 编辑器套件，集成了地图编辑（248 张地图）、训练师队伍编辑、Pokemon/招式数据编辑和存档构造功能。包括 Map（地图查看/编辑）、Script（脚本编辑）、Save（存档状态构造）、Trainer（训练师队伍编辑）、Pokemon（宝可梦数据编辑）、Move（招式数据编辑）、Layout（UI布局编辑）、Pixel（像素画编辑）八个标签页。
 
 **试玩（Playtest）是一个悬浮浮窗**：点击左侧 ActivityBar 的 🎮 按钮可在任意编辑界面打开，
 浮窗可拖动、置顶显示，内含两种模式：
@@ -27,7 +27,7 @@ Map 编辑器的 **🎮 Game** 模式与 Script 编辑器的 **▶ In Game** 按
 实时注入运行中的游戏（脚本热重载、遇敌表覆盖、warp 传送），无需重新构建。
 
 **AI 助手（静态部署也可用）**：左侧 ActivityBar 的 ✨ 按钮打开 AI Assistant。开发模式
-（`npm run dev` / Electron）经本地 `/api/ai/*` 后端运行，可读取项目数据、提出编辑提案
+（`pnpm dev` / Electron）经本地 `/api/ai/*` 后端运行，可读取项目数据、提出编辑提案
 （审查后应用）。**静态部署（GitHub Pages）** 时助手改为**浏览器直连**：无需本地后端，
 默认提供 DeepSeek profile（OpenAI 兼容，模型 `deepseek-chat`），也可在助手设置（⚙）中
 配置 OpenAI / OpenRouter 等任意 OpenAI-compatible 端点；API Key 仅存于浏览器
@@ -37,13 +37,13 @@ localStorage（`jrpg-ai-key-<id>`）。静态模式下助手经 IndexedDB delta 
 ## 启动
 
 ```bash
-cd workspace/tools/pokered-editor
+cd tools/pokered-editor
 
 # 安装依赖（首次使用）
-npm install
+pnpm install
 
-# 启动开发服务器
-npm run dev
+# 启动开发服务器（先用 wasm-pack 构建 pokered-layout-preview，再启动 Vite）
+pnpm dev
 ```
 
 启动后访问终端输出的地址（默认 `http://localhost:5173`）。编辑器会自动加载全部地图，侧边栏显示进度。
@@ -52,10 +52,13 @@ npm run dev
 
 ```bash
 # 仅类型检查
-npx vue-tsc --noEmit
+pnpm exec vue-tsc -b
 
 # 类型检查 + 生产构建
-npm run build
+pnpm build
+
+# 单元测试（Vitest）
+pnpm test
 ```
 
 ## 界面布局
@@ -220,14 +223,14 @@ Map Header Editor 区域同时提供地图连接的可视化编辑功能：
    - 左侧显示 4×4 tile 网格，右侧是当前 tileset 的全部 tile 缩略图
    - 在右侧调色板中点击想要的 tile（蓝白选中框），再到左侧 4×4 中点击对应位置即可替换
    - 在右侧调色板中**右键**任一 tile 可切换其"可通行 / 阻挡"状态（绿色 = 可通行，红色 = 阻挡）
-   - 关闭对话框后点击侧边栏 Save：blockset (`gfx/blocksets/<name>.bst`) 和 collision overrides (`pokered-data/tileset_passable_overrides.json`) 都会写回磁盘
+   - 关闭对话框后点击侧边栏 Save：blockset (`gfx/blocksets/<name>.bst`) 和 collision overrides (`crates/pokered-data/tileset_passable_overrides.json`，首次保存时创建) 都会写回磁盘
 
 2. **新建 tileset**（克隆已有 tileset）
    - 在 Block Palette 上方点击 **+ New Tileset**
    - 填入名称（PascalCase 标识符）、显示名、要克隆的 base tileset、分类（室外 / 室内 / 洞穴）
-   - 编辑器会复制 base 的 `.bst` 与 `.png` 到新名字（snake_case 文件名），并把元数据写入 `pokered-data/tileset_extras.json`
+   - 编辑器会复制 base 的 `.bst` 与 `.png` 到新名字（snake_case 文件名），并把元数据写入 `crates/pokered-data/tileset_extras.json`（首次新建 tileset 时创建）
    - 新 tileset 立即出现在 New Map 对话框的 tileset 下拉中，可以基于它创建地图、然后用 Block Editor 修改它的 block 排布
-   - **运行时支持**：`pokered-data` 的 `build.rs` 会在编译时读取 `tileset_extras.json` 与对应的 `.bst` / `tileset_passable_overrides.json`，把每个自定义 tileset 嵌入到游戏运行时。`TilesetId::Custom(slot)` 会在 `from_name` / `blockset_for_tileset` / `is_tile_passable` 等路径上自动生效，新 tileset 的 **block 排布** 与 **tile 碰撞** 在游戏中也会正确生效；palettes、counter / grass tile、动画与门 / warp / spinner 行为继承自所选 base tileset
+   - **运行时支持**：`pokered-data` 的 `build.rs` 会在编译时读取 `tileset_extras.json`（文件不存在时没有自定义 tileset）与对应的 `.bst` / `tileset_passable_overrides.json`，把每个自定义 tileset 嵌入到游戏运行时。`TilesetId::Custom(slot)` 会在 `from_name` / `blockset_for_tileset` / `is_tile_passable` 等路径上自动生效，新 tileset 的 **block 排布** 与 **tile 碰撞** 在游戏中也会正确生效；palettes、counter / grass tile、动画与门 / warp / spinner 行为继承自所选 base tileset
 
 ### 在大世界中新建地图
 
@@ -244,10 +247,11 @@ Map Header Editor 区域同时提供地图连接的可视化编辑功能：
    - **Border Block ID** — 初始填充 block（同时作为 `borderBlock`）
    - **Place on World Map** — 勾选后填入 X/Y（0–15）
 3. 点击 **Create** 即可完成创建，编辑器会自动：
-   - 在 `crates/pokered-data/maps/<Name>/` 目录写入 `map.json`、`map.blk`（按 borderBlock 填充）、`script_config.json` 和空的 `script.js`
+   - 在 `crates/pokered-data/maps/<Name>/` 目录写入 `map.json`、`map.blk`（按 borderBlock 填充）、`script_config.json`、空的 `script.scene`（以及一个空的旧式 `script.js`）
    - 自动分配 `id`（当前最大 id + 1）
-   - 把世界地图坐标写入 `crates/pokered-data/town_map_extras.json`
+   - 把世界地图坐标写入 `crates/pokered-data/town_map_extras.json`（按需创建的编辑器侧文件，Rust 构建不读取；游戏内的城镇地图点位仍需在 `town_map_data.rs` 中登记）
    - 切换到新地图，并在小地图上以青色圆点显示
+   - 新地图要进入游戏二进制，仍需在 Rust 侧登记 `MapId` 等表，见 `skills/new-map/SKILL.md`
 
 ### 小地图导航
 
@@ -282,63 +286,61 @@ Map Header Editor 区域同时提供地图连接的可视化编辑功能：
 
 ## 脚本编辑器
 
-编辑器内嵌了基于 **CodeMirror 6** 的代码编辑器，可以直接查看和编辑每张地图的 `script.js` 事件脚本。
+编辑器内嵌了基于 **CodeMirror 6** 的代码编辑器，用于查看和编辑每张地图的 `script.scene`（Game DSL）事件脚本。`script.scene` 是地图脚本的权威来源；只有当地图没有 `script.scene` 时，编辑器才回退为打开旧式 `script.js`（JavaScript 模式）。
 
 ### 打开脚本编辑器
 
 有三种方式打开脚本编辑器：
 
 1. **侧边栏按钮**：点击 `{ } Script` 按钮，面板在地图画布下方展开
-2. **点击函数名**：在 Map Info 面板或 Entity Detail 面板中，点击任何高亮的函数名（如 NPC 的 talk 函数、Sign 的 talk 函数、Map Script、Coord Event trigger），编辑器自动打开并跳转到该函数的定义行
+2. **点击函数名**：在 Map Info 面板或 Entity Detail 面板中，点击任何高亮的函数名（如 NPC 的 talk 函数、Sign 的 talk 函数、Map Script、Coord Event trigger），编辑器自动打开并跳转到对应的 `@storyline` 块（JS 模式下跳转到函数定义）
 3. **再次点击 `✕ Script` 按钮**关闭面板
 
 ### 编辑器界面
 
 ```
-┌─────────────────────────────────────────────────────┐
-│ ═══ 可拖拽调整高度的把手 ═══                          │
-├──────────────────────────────────────────────────────┤
-│ { } PalletTown/script.js  [Modified]    [Save] [✕] │
-├──────────────┬──────────────────────────────────────┤
-│ Functions(5) │                                      │
-│              │   // CodeMirror 代码编辑区            │
-│ ▸ enterMap   │   export async function enterMap() { │
-│ ▸ talkOak    │     if (!game.getFlag("...")) {      │
-│ ▸ signPallet │       ...                            │
-│              │     }                                │
-│              │   }                                  │
-│              │                                      │
-└──────────────┴──────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────┐
+│ ═══ 可拖拽调整高度的把手 ═══                                            │
+├───────────────────────────────────────────────────────────────────────┤
+│ PalletTown/script.scene [Modified]  [Show JS] [▶ In Game] [Save Script] │
+├───────────────────────────────────────┬───────────────────────────────┤
+│  // CodeMirror 代码编辑区               │ compiled JS（只读预览，        │
+│  game_scene PalletTown {              │   Show JS 时显示）             │
+│    @storyline("talkOak") {            │                               │
+│      ...                              │                               │
+└───────────────────────────────────────┴───────────────────────────────┘
 ```
 
-- **顶部栏**：显示当前地图的脚本文件名，修改状态标记（Modified），Save 按钮和关闭按钮
-- **左侧函数列表**：自动解析 `script.js` 中的所有函数定义，显示函数名、行号、是否为 `export`。点击函数名跳转到对应行
-- **右侧编辑区**：CodeMirror 6 编辑器，支持 JavaScript 语法高亮、行号、代码折叠、括号匹配、搜索替换、撤销/重做
+- **顶部栏**：显示当前地图的脚本文件名（`script.scene`，回退时为 `script.js`）、修改状态标记（Modified）、**Show JS / Hide JS**（仅 DSL 模式，切换右侧编译后 JS 的只读预览）、**▶ In Game**（保存后打开悬浮试玩窗并定位到该地图）和 **Save Script**
+- **侧边栏列表**：DSL 模式下侧边栏显示 **DSL Blocks**（`@storyline`、`@trigger`、`@speaker` 等指令及其名称、行号）；JS 模式下列出 `script.js` 的函数定义。点击条目跳转到对应行
+- **编辑区**：CodeMirror 6 编辑器，支持语法高亮、行号、代码折叠、括号匹配、搜索替换、撤销/重做
 - **可拖拽调整高度**：顶部有拖拽把手，可上下拖动调整脚本编辑器的面板高度
 
 ### 编辑器功能
 
 | 功能 | 说明 |
 |------|------|
-| JavaScript 语法高亮 | 基于 `@codemirror/lang-javascript`，支持 ES module 语法 |
+| 语法高亮 | `.scene` DSL 高亮；回退 JS 模式使用 `@codemirror/lang-javascript` |
+| 编译预览 | DSL 模式下 Show JS 显示 `.scene` 编译出的 JS（只读） |
 | 暗色主题 | One Dark 主题，与编辑器整体风格一致 |
-| 行号 | 左侧显示行号 |
-| 代码折叠 | 点击行号旁的折叠图标可折叠/展开代码块 |
-| 括号匹配 | 自动高亮匹配的括号对 |
+| 行号 / 折叠 / 括号匹配 | 标准 CodeMirror 编辑能力 |
 | 搜索替换 | Ctrl+F 搜索，Ctrl+H 替换 |
 | 撤销/重做 | Ctrl+Z / Ctrl+Shift+Z |
 | 快捷保存 | Ctrl+S / Cmd+S 保存脚本到磁盘 |
-| 函数跳转 | 从侧边栏函数列表或实体面板点击函数名跳转 |
+| 块/函数跳转 | 从侧边栏列表或实体面板点击名称跳转 |
+
+`.scene` 中的玩家可见文本使用 `@t("english", "中文")` 双语写法；DSL 规则见 `docs/DSL_TRANSLATION_GUIDE.md`。
 
 ### 保存脚本
 
-- 点击顶部栏的 **Save** 按钮，或按 `Ctrl+S` / `Cmd+S`
-- 脚本内容直接写回 `crates/pokered-data/maps/{MapName}/script.js`
-- 保存后 "Modified" 标记消失，状态栏显示 `Saved script for {MapName}`
+- 点击顶部栏的 **Save Script** 按钮，或按 `Ctrl+S` / `Cmd+S`
+- DSL 模式写回 `crates/pokered-data/maps/{MapName}/script.scene`，并把保存后的 `.scene` 热注入运行中的试玩游戏（状态显示 `✓ preview updated`）；回退 JS 模式写回同目录的 `script.js`
+- 保存后 "Modified" 标记消失
+- 游戏二进制在下次 `cargo build` 时由 `pokered-data/build.rs` 重新编译并内嵌 `.scene`
 
 ### 切换地图时
 
-当在侧边栏切换到另一张地图时，脚本编辑器自动加载新地图的 `script.js`。如果新地图没有 `script.js`，编辑器显示为空白。
+当在侧边栏切换到另一张地图时，脚本编辑器自动加载新地图的 `script.scene`；没有 `script.scene` 时尝试加载 `script.js`，两者都没有时编辑器显示为空白。
 
 ## 训练师队伍编辑（Trainer）
 
@@ -510,7 +512,7 @@ Pokemon / Move / Item 编辑器支持**新建**记录：侧边栏顶部的 **＋
   `gfx/pokemon/front|back/<stem>.png` 补充
 - 名称不可更改、不可删除——重命名/删除会让后续条目的编号漂移，破坏存档字节兼容
 - 重建前（仅编辑器内）的 WYSIWYG 预览无法识别新条目；重建后运行时覆盖注入自动生效
-- 静态部署（GitHub Pages 模式）不支持新建（无 /api 后端），仅在 `npm run dev` / Electron 下可用
+- 静态部署（GitHub Pages 模式）不支持新建（无 /api 后端），仅在 `pnpm dev` / Electron 下可用
 
 ### API 端点（Move）
 
@@ -554,7 +556,7 @@ crates/pokered-data/maps/
 │   ├── map.json              # 地图主数据（header, warps, npcs, signs, text, wild）
 │   ├── map.blk               # block 数据（二进制，每字节一个 blockID）
 │   ├── script_config.json    # 脚本配置（mapScripts, npc/sign 绑定, coordEvents）
-│   └── script.js             # 事件脚本（可通过内嵌脚本编辑器查看和编辑）
+│   └── script.scene          # 事件脚本（Game DSL，可通过内嵌脚本编辑器查看和编辑）
 ├── OaksLab/
 │   ├── map.json
 │   ├── map.blk
@@ -599,10 +601,12 @@ crates/pokered-data/moves/
 | GET | `/api/maps/:name/map.json` | 地图 JSON 数据 |
 | GET | `/api/maps/:name/map.blk` | block 数据（JSON 字节数组） |
 | GET | `/api/maps/:name/script_config.json` | 脚本配置 |
-| GET | `/api/maps/:name/script.js` | 脚本文件（纯文本） |
+| GET | `/api/maps/:name/script.scene` | 场景脚本（纯文本，Game DSL） |
+| GET | `/api/maps/:name/script.js` | 旧式 JS 脚本（纯文本，仅作回退） |
 | PUT | `/api/maps/:name/map.json` | 保存地图 JSON |
 | PUT | `/api/maps/:name/script_config.json` | 保存脚本配置 |
-| PUT | `/api/maps/:name/script.js` | 保存脚本文件 |
+| PUT | `/api/maps/:name/script.scene` | 保存场景脚本 |
+| PUT | `/api/maps/:name/script.js` | 保存旧式 JS 脚本 |
 | PUT | `/api/maps/:name/map.blk` | 保存 block 数据（tile 编辑） |
 | GET | `/api/blocksets` | 所有 tileset 的 blockset 数据（含用户新建） |
 | PUT | `/api/blocksets/:name` | 写回某个 tileset 的 `.bst`（body: `{ blocks: { [id]: number[16] } }`，稀疏更新） |
@@ -622,28 +626,28 @@ crates/pokered-data/moves/
 
 ## Layout Editor
 
-Layout Editor 提供了一个可视化的界面来编辑游戏中 15 个菜单的屏幕布局（定义在 `crates/pokered-data/ui_layouts/` 中）。每个菜单以 JSON 格式存储，包含变体（variant）和矩形框（box）定义，用户可以通过拖拽或直接编辑 JSON 来调整菜单元素的位置和大小。
+Layout Editor 提供了一个可视化的界面来编辑游戏菜单与界面的屏幕布局，源文件位于 `crates/pokered-data/ui_layouts/`。当前布局以 `.gui` DSL 文本存储（`pokered-data/build.rs` 编译并内嵌到游戏，GBA/静态渲染与编辑器动态渲染共用同一份定义）；`ui_layouts/v1/*.json` 是旧版 JSON 布局，编辑器仍可打开，仅当某个名称没有 `.gui` 文件时使用。
 
 ### 启动
 
 ```bash
-cd workspace/tools/pokered-editor
+cd tools/pokered-editor
 
-# 构建 WebAssembly 预览模块（首次或 wasm 变更后需要）
-npm run build:wasm
+# 构建 WebAssembly 预览模块（pnpm dev 会自动执行；wasm 变更后也可单独运行）
+pnpm build:wasm
 
 # 启动开发服务器
-npm run dev
+pnpm dev
 ```
 
 ### 使用方法
 
 1. 在左侧 Activity Bar 点击 **Layout** 图标进入布局编辑模式
-2. 在侧边栏选择要编辑的菜单（共 15 个：bag、battle_bag、battle_main、battle_move、battle_party、battle_text、dialog、main、mart、naming、options、party、save、start、stats）
-3. **JSON 编辑**：左侧面板为 CodeMirror 6 编辑器，可直接编辑布局 JSON
-4. **拖拽编辑**：右侧预览画布显示菜单渲染结果，可拖拽矩形框调整位置，拖拽右下角手柄调整大小
+2. 在侧边栏选择要编辑的布局（列表合并 `ui_layouts/*.gui` 与 `ui_layouts/v1/*.json` 的名称，例如 bag、battle_main、battle_safari、dialog、mart_buy、naming、oak_speech、party、pokedex_list、start、stats、title、yes_no 等）
+3. **源码编辑**：左侧面板为 CodeMirror 6 编辑器；`.gui` 布局直接编辑 DSL（面板内有 GUI DSL 帮助），旧版布局编辑 JSON
+4. **预览与拖拽**：右侧预览画布通过 `pokered-layout-preview` WASM 渲染菜单。旧版 JSON 布局可拖拽矩形框调整位置、拖拽右下角手柄调整大小；`.gui` 布局在画布上只能选中元素，位置和大小请在 DSL 中修改（编译出的 JSON 只是派生结果）
 5. **Mock 状态**：通过下拉菜单切换不同的渲染状态预览
-6. **保存**：`Cmd+S` / `Ctrl+S` 或点击 Save 按钮保存到对应 JSON 文件
+6. **保存**：`Cmd+S` / `Ctrl+S` 或点击 Save 按钮保存回对应的 `.gui`（或旧版 `.json`）文件
 7. 切换布局时如果有未保存的修改，会弹出确认对话框
 
 ### 键盘快捷键
@@ -658,9 +662,10 @@ npm run dev
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/ui-layouts` | 全部布局文件列表 |
-| GET | `/api/ui-layouts/:name` | 单个布局的 JSON 数据 |
-| PUT | `/api/ui-layouts/:name` | 保存单个布局（写回对应 `.json` 文件） |
+| GET | `/api/ui-layouts` | 全部布局名称（`.gui` 与 `v1/*.json` 去重合并） |
+| GET | `/api/ui-layouts/:name` | 单个布局：优先返回 `<name>.gui` 文本，否则返回 `v1/<name>.json` |
+| GET | `/api/ui-layouts/v1/:name` | 旧版 JSON 布局 |
+| PUT | `/api/ui-layouts/:name` | 保存单个布局（存在 `.gui` 或以 `text/plain` 提交时写 `.gui`，否则写 `v1/<name>.json`） |
 
 ## 图例
 

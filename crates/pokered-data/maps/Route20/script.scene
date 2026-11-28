@@ -9,17 +9,17 @@
 // hides Seafoam Islands boulder objects on OTHER maps based on the strength-
 // puzzle progress. hideObjectByName/showObjectByName persist across maps
 // (toggle_id -> __OBJ_HIDDEN_<id> unified flags + SRAM, applied when the target
-// map loads); the real gap is detecting a boulder pushed into a Seafoam hole
-// (see the Seafoam scene).
+// map loads), and boulder-into-hole detection is engine-side (field_moves
+// tick_boulder_push sets EVENT_SEAFOAM*_BOULDER*_DOWN_HOLE); each Seafoam floor's
+// own @load re-applies its boulder objects from those flags.
 
 game_scene Route20 {
   // ── On-enter: Seafoam Islands boulder bookkeeping (cross-map) ───────────
   @load {
     // Original Route20BoulderScript toggles Seafoam Islands boulder objects
     // (TOGGLE_SEAFOAM_ISLANDS_*) on other maps depending on EVENT_SEAFOAM*_
-    // BOULDER*_DOWN_HOLE. hideObjectByName/showObjectByName support the
-    // cross-map persistence; the remaining gap is the boulder-into-hole
-    // detection itself (see the Seafoam scene).
+    // BOULDER*_DOWN_HOLE. Nothing to do here: the Seafoam floors' @load
+    // blocks apply those object toggles from the DOWN_HOLE flags.
   }
 
   // ── Swimmer (npc 1) — TRAINER_0 ─────────────────────────────────────────
