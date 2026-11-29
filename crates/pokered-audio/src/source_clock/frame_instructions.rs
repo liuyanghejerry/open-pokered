@@ -448,7 +448,6 @@ impl PartialEq for SourceAudioFrame {
             && self.ids == other.ids
             && self.fractions == other.fractions
             && self.started_drum == other.started_drum
-            && self.started_voice == other.started_voice
             && self.tempo == other.tempo
             && self.channel == other.channel
             && self.stage == other.stage

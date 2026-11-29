@@ -395,77 +395,85 @@ fn source_frame_runner_matches_single_instructions_through_refusal_and_resume() 
             Ok(count)
         }
     }
-    let fixture: BusFixture =
-        serde_json::from_str(include_str!("../source_clock/frame_bus_golden.json")).unwrap();
     let mut combined = 0;
-    for enabled in [false, true] {
-        for case in fixture.cases.iter().step_by(37) {
-            for allowance in [1, 17, 31, 128] {
-                let manager = at_frame(case);
-                let mut actual = manager
-                    .begin_source_audio_frame_with_bus(case.song.bank(), 0)
-                    .unwrap();
-                let mut expected = actual.clone();
-                let mut actual_apu = manager.apu.clone();
-                let mut expected_apu = actual_apu.clone();
-                loop {
-                    let frozen = actual.clone();
-                    assert_eq!(
-                        actual.run_with_bus(
+    for data in [
+        include_str!("../source_clock/frame_bus_golden.json"),
+        include_str!("../source_clock/percussion_frame_bus_golden.json"),
+        include_str!("../source_clock/slide_frame_bus_golden.json"),
+    ] {
+        let fixture: BusFixture = serde_json::from_str(data).unwrap();
+        for enabled in [false, true] {
+            for case in fixture.cases.iter().step_by(37) {
+                for allowance in [1, 17, 31, 128] {
+                    let manager = at_frame(case);
+                    let mut actual = manager
+                        .begin_source_audio_frame_with_bus(case.song.bank(), 0)
+                        .unwrap();
+                    let mut expected = actual.clone();
+                    let mut actual_apu = manager.apu.clone();
+                    let mut expected_apu = actual_apu.clone();
+                    loop {
+                        let frozen = actual.clone();
+                        assert_eq!(
+                            actual.run_with_bus(
+                                &manager.sequencer,
+                                &mut actual_apu,
+                                &mut |_: &mut crate::apu::Apu,
+                                      _: ApuInstruction|
+                                 -> Result<Option<u8>, _> {
+                                    Err("denied")
+                                }
+                            ),
+                            Err(FrameStepError::Clock("denied")),
+                        );
+                        assert_eq!(actual, frozen);
+                        actual = serde_json::from_slice(&serde_json::to_vec(&actual).unwrap())
+                            .unwrap();
+                        let mut actual_ops = Vec::new();
+                        let mut expected_ops = Vec::new();
+                        let result = actual.run_with_bus(
                             &manager.sequencer,
                             &mut actual_apu,
-                            &mut |_: &mut crate::apu::Apu, _: ApuInstruction| Err::<Option<u8>, _>(
-                                "denied"
-                            )
-                        ),
-                        Err(FrameStepError::Clock("denied")),
-                    );
-                    assert_eq!(actual, frozen);
-                    actual = serde_json::from_slice(&serde_json::to_vec(&actual).unwrap()).unwrap();
-                    let mut actual_ops = Vec::new();
-                    let mut expected_ops = Vec::new();
-                    let result = actual.run_with_bus(
-                        &manager.sequencer,
-                        &mut actual_apu,
-                        &mut PrefixBus {
-                            ops: &mut actual_ops,
-                            allowance,
-                            enabled,
-                            combined: &mut combined,
-                        },
-                    );
-                    let reference = loop {
-                        match expected.try_step_with_bus(&manager.sequencer, |op| {
-                            if expected_ops.len() == allowance {
-                                return Err("yield");
+                            &mut PrefixBus {
+                                ops: &mut actual_ops,
+                                allowance,
+                                enabled,
+                                combined: &mut combined,
+                            },
+                        );
+                        let reference = loop {
+                            match expected.try_step_with_bus(&manager.sequencer, |op| {
+                                if expected_ops.len() == allowance {
+                                    return Err("yield");
+                                }
+                                expected_ops.push(op);
+                                Ok(execute(&mut expected_apu, op))
+                            }) {
+                                Ok(true) => break Ok(()),
+                                Ok(false) => (),
+                                Err(error) => break Err(error),
                             }
-                            expected_ops.push(op);
-                            Ok(execute(&mut expected_apu, op))
-                        }) {
-                            Ok(true) => break Ok(()),
-                            Ok(false) => (),
-                            Err(error) => break Err(error),
+                        };
+                        assert_eq!(result, reference);
+                        assert_eq!(actual_ops, expected_ops);
+                        assert_eq!(actual, expected);
+                        assert_eq!(actual_apu.playback_state(), expected_apu.playback_state());
+                        if result.is_ok() {
+                            break;
                         }
-                    };
-                    assert_eq!(result, reference);
-                    assert_eq!(actual_ops, expected_ops);
-                    assert_eq!(actual, expected);
-                    assert_eq!(actual_apu.playback_state(), expected_apu.playback_state());
-                    if result.is_ok() {
-                        break;
                     }
+                    actual
+                        .run_with_bus(
+                            &manager.sequencer,
+                            &mut actual_apu,
+                            &mut |_: &mut crate::apu::Apu,
+                                  _: ApuInstruction|
+                             -> Result<Option<u8>, ()> {
+                                panic!("completed frame must not execute")
+                            },
+                        )
+                        .unwrap();
                 }
-                actual
-                    .run_with_bus(
-                        &manager.sequencer,
-                        &mut actual_apu,
-                        &mut |_: &mut crate::apu::Apu,
-                              _: ApuInstruction|
-                         -> Result<Option<u8>, ()> {
-                            panic!("completed frame must not execute")
-                        },
-                    )
-                    .unwrap();
             }
         }
     }
@@ -823,5 +831,112 @@ fn both_source_entry_modes_reject_pending_volume_and_native_pause() {
         manager.set_music_paused(false);
         assert!(manager.begin_source_audio_frame(bank, 0).is_ok());
         assert!(manager.begin_source_audio_frame_with_bus(bank, 0).is_ok());
+    }
+}
+
+#[test]
+fn reused_source_frames_resume_across_budget_splits_for_every_field_song() {
+    struct BudgetBus {
+        remaining: u32,
+    }
+    impl crate::source_clock::apu_bus::SourceAudioFrameBus for BudgetBus {
+        type Error = &'static str;
+        fn execute(
+            &mut self,
+            apu: &mut crate::apu::Apu,
+            op: ApuInstruction,
+        ) -> Result<Option<u8>, Self::Error> {
+            if self.remaining == 0 {
+                return Err("budget");
+            }
+            self.remaining = self.remaining.saturating_sub(u32::from(op.tcycles));
+            Ok(execute(apu, op))
+        }
+        fn execute_plain_run(
+            &mut self,
+            apu: &mut crate::apu::Apu,
+            tcycles: &[u8],
+        ) -> Result<usize, Self::Error> {
+            if self.remaining == 0 || tcycles.is_empty() {
+                return Ok(0);
+            }
+            let (mut used, mut count) = (0u32, 0usize);
+            for &t in tcycles {
+                if used >= self.remaining {
+                    break;
+                }
+                used += u32::from(t);
+                count += 1;
+            }
+            self.remaining = self.remaining.saturating_sub(used);
+            apu.tick_n(used);
+            Ok(count)
+        }
+        fn execute_plain_interval(
+            &mut self,
+            apu: &mut crate::apu::Apu,
+            total: u32,
+        ) -> Result<bool, Self::Error> {
+            if total > self.remaining {
+                return Ok(false);
+            }
+            self.remaining -= total;
+            apu.tick_n(total);
+            Ok(true)
+        }
+    }
+    for &song in SourceSong::ALL {
+        for confirmation in [false, true] {
+            let mut manager = powered(song.music());
+            let mut ordinary = powered(song.music());
+            let mut cursor = None;
+            let mut cache = None;
+            for frame in 0..512 {
+                if confirmation && frame % 37 == 0 {
+                    manager.play_sfx(SfxId::PressAB);
+                    ordinary.play_sfx(SfxId::PressAB);
+                }
+                let expected_work = crate::source_clock::PreparedAudioFrame::from_shared_music(
+                    &manager.sequencer,
+                    song,
+                )
+                .unwrap()
+                .work();
+                let mut splits = 0usize;
+                let work = loop {
+                    let budget = [251, 311, 509][(frame + splits) % 3];
+                    match manager.service_source_audio_frame_reusing(
+                        &mut cursor,
+                        &mut cache,
+                        song.bank(),
+                        0,
+                        BudgetBus { remaining: budget },
+                    ) {
+                        Ok(work) => {
+                            cache = cursor.take();
+                            break work;
+                        }
+                        Err(AudioAdmissionError::Admission(FrameStepError::Clock("budget"))) => {
+                            splits += 1;
+                        }
+                        Err(other) => {
+                            panic!(
+                                "{song:?} confirm={confirmation} frame={frame} splits={splits}: {other:?}"
+                            );
+                        }
+                    }
+                };
+                assert_eq!(
+                    work, expected_work,
+                    "{song:?} confirm={confirmation} frame={frame}"
+                );
+                ordinary.update_frame();
+                assert_eq!(
+                    native(&manager),
+                    native(&ordinary),
+                    "{song:?} confirm={confirmation} frame={frame}"
+                );
+            }
+        }
     }
 }

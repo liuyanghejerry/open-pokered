@@ -181,3 +181,34 @@ fn party_return_completes_after_a_recent_party_swap_sound() {
         assert_eq!(game.state.screen, GameScreen::StartMenu);
     });
 }
+
+#[test]
+fn party_return_completes_under_routes1_percussion_and_confirmation_sfx() {
+    run(|| {
+        let (mut game, mut input) = fixture(MapId::Route1);
+        {
+            let audio = game.audio.as_ref().unwrap();
+            audio.play_music(pokered_audio::music_data::MusicId::ROUTES1);
+            audio.update_frame();
+        }
+        // Step through several ROUTES1 drum notes, play PressAB (as when
+        // dismissing an outdoor HM refusal notice), then cancel PartyScreen.
+        for _ in 0..45 {
+            frame(&mut game, &mut input, 0);
+        }
+        game.audio.as_ref().unwrap().play_sfx(SfxId::PressAB);
+        for _ in 0..8 {
+            frame(&mut game, &mut input, 0);
+        }
+        frame(&mut game, &mut input, 2);
+        assert!(game.field_flash.is_some());
+        for _ in 0..600 {
+            frame(&mut game, &mut input, 0);
+            if game.field_flash.is_none() {
+                break;
+            }
+        }
+        assert!(game.field_flash.is_none());
+        assert_eq!(game.state.screen, GameScreen::StartMenu);
+    });
+}

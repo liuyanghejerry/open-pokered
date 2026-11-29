@@ -314,8 +314,8 @@ impl PressAbInstructions {
             SfxDispatch(n) => &[8, 8, 12, 8, 8, 4, 8, 8, 8, 12, 8, 12, 8, 24][usize::from(n)..],
             LengthPrefix(n) => &[4, 16, 8, 4, 8, 4, 4, 12, 8, 8, 4, 24][usize::from(n)..],
             First(work) | Second(work) => work.plain_prefix(),
-            SelectTempo(n) if self.noise.is_some() && n < 6 => {
-                &[4, 8, 12, 8, 8, 8][usize::from(n)..]
+            SelectTempo(n) if self.noise.is_some() => {
+                &[4, 8, 12, 8, 8, 8, 12][usize::from(n)..]
             }
             SelectTempo(n) if self.noise.is_none() => &[4, 8, 12, 8, 8, 8, 8, 24][usize::from(n)..],
             CryCheck(n) => {
@@ -332,7 +332,7 @@ impl PressAbInstructions {
             LengthReturn(n) => &[8, 12, 8, 12, 8, 12, 16][usize::from(n)..],
             DutySetup(n) => &[4, 8, 12, 8, 8, 4, 4, 8, 24][usize::from(n)..],
             EnvelopeSetup(n) => &[4, 8, 24][usize::from(n)..],
-            LowSetup(n) if self.noise.is_some() && n < 4 => &[4, 4, 8, 8][usize::from(n)..],
+            LowSetup(n) if self.noise.is_some() => &[4, 4, 8, 8, 12][usize::from(n)..],
             LowSetup(n) if self.noise.is_none() => &[4, 4, 8, 8, 8, 16][usize::from(n)..],
             HighSetup(n) => &[12, 4, 16, 24][usize::from(n)..],
             WaveCall(n) => &[12, 24][usize::from(n)..],

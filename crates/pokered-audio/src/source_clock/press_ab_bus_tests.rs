@@ -274,6 +274,36 @@ fn start_menu_noise_matches_original_notes_endings_and_every_apu_access() {
 fn check_cases(cases: impl Iterator<Item = (Case, PressAbInstructions)>) -> usize {
     let mut access_count = 0;
     for (case, mut work) in cases {
+        let mut prefix_cursor = work.clone();
+        while prefix_cursor.result().is_none() {
+            if let Some((cycles, done)) = prefix_cursor.complete_plain_child() {
+                let mut actual = prefix_cursor.clone();
+                actual.finish_plain_child(done, cycles);
+                let mut expected = prefix_cursor.clone();
+                let start_cycles = expected.cycles();
+                while expected.cycles() - start_cycles < cycles {
+                    expected
+                        .try_step(&case.data, |_| Ok::<(), ()>(()))
+                        .unwrap();
+                }
+                assert_eq!(actual, expected, "complete_plain_child mismatch");
+            }
+            let prefix = prefix_cursor.plain_prefix();
+            for count in 1..=prefix.len() {
+                let mut expected = prefix_cursor.clone();
+                for _ in 0..count {
+                    expected
+                        .try_step(&case.data, |_| Ok::<(), ()>(()))
+                        .unwrap();
+                }
+                let mut actual = prefix_cursor.clone();
+                actual.accept_plain_prefix(count, prefix);
+                assert_eq!(actual, expected, "plain_prefix count={count}");
+            }
+            prefix_cursor
+                .try_step(&case.data, |_| Ok::<(), ()>(()))
+                .unwrap();
+        }
         let mut bus = Bus::new(case.nr51);
         let mut expected_events = Vec::new();
         for (index, &(pc, tcycles)) in case.trace.iter().enumerate() {
