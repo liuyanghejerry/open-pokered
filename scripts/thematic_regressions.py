@@ -1725,6 +1725,11 @@ def s24_overworld_hms_and_guards():
                 msg="HM01 Cut on tall grass must visually clear the 2x2 grass block ahead",
             )
 
+            # 1b. Outdoor Dig refusal guard on Route1 ("This isn't the time to use that!")
+            # Exercises PartyScreen -> StartMenu FieldFlash restoration under ROUTES1 percussion!
+            dig_ref = try_field_move_refusal(g1, "Dig", party_index=3)
+            assert "isn't the" in dig_ref, dig_ref
+
             # 1c. HM02 Fly: open TownMap picker, visually verify city selection change, fly to PewterCity!
             _fly_with_visual_check(g1, "PewterCity", party_index=1, shots_dir=shots, prefix="fly1")
 

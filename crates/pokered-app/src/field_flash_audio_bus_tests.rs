@@ -41,7 +41,12 @@ fn clock(lcdc: u8, dma: bool, budget: u64) -> DisplayWorkTime {
 
 #[test]
 fn field_audio_prefixes_match_single_instructions_across_device_edges_and_budget_resume() {
-    for (music, bank) in [(MusicId::POKECENTER, 2), (MusicId::DUNGEON3, 31), (MusicId::SILPH_CO, 31)] {
+    for (music, bank) in [
+        (MusicId::POKECENTER, 2),
+        (MusicId::ROUTES1, 2),
+        (MusicId::DUNGEON3, 31),
+        (MusicId::SILPH_CO, 31),
+    ] {
         for confirmation in [false, true] {
             for lcdc in [0x11, 0x93, 0xb1] {
                 for dma in [false, true] {
