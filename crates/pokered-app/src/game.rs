@@ -785,7 +785,7 @@ pub struct PokemonGame {
     pub asset_watcher: Option<AssetWatcher>,
     #[cfg(feature = "debug-server")]
     pub debug_handle: Option<pokered_debug_server::DebugServerHandle>,
-    pub(crate) pending_debug_inputs: Vec<Option<GbButton>>,
+    pub(crate) pending_debug_inputs: Vec<u8>,
     pub(crate) pending_debug_frames: u32,
     /// Active determinism seed (agent M5), set by `--seed` / `set_seed`.
     pub seed: Option<u64>,
@@ -2229,6 +2229,7 @@ impl PokemonGame {
                 flags: flags.clone(),
             };
             if let Ok(json) = serde_json::to_string(&envelope) {
+                self.state.save_summary = Some(save_summary_from_data(&save));
                 self.save_data = save;
                 self.mobile_flags = flags;
                 self.committed_save = Some(json);
@@ -2242,6 +2243,7 @@ impl PokemonGame {
         match std::fs::write(&path, &sram) {
             Ok(()) => {
                 pokered_core::log_save!("game saved to {:?} ({} bytes)", path, sram.len());
+                self.state.save_summary = Some(save_summary_from_data(&save));
                 self.save_data = save;
             }
             Err(e) => {
@@ -2466,6 +2468,7 @@ impl PokemonGame {
             self.state.transition_to(GameScreen::Overworld);
         }
         self.clear_post_capture_continuation();
+        self.state.save_summary = Some(save_summary_from_data(&save));
         self.save_data = save;
         Ok(())
     }
@@ -3816,12 +3819,9 @@ impl PokemonGame {
         // injected interactions (e.g. talking to an NPC) never ran.
         let mut _modified_input;
         let input: &InputState = if !self.pending_debug_inputs.is_empty() {
-            let button = self.pending_debug_inputs.remove(0);
+            let mask = self.pending_debug_inputs.remove(0);
             self.debug_input.begin_frame();
-            self.debug_input.set_from_bitmask(0);
-            if let Some(button) = button {
-                self.debug_input.press(button);
-            }
+            self.debug_input.set_from_bitmask(mask);
             _modified_input = self.debug_input.clone();
             &_modified_input
         } else if self.debug_input.raw_current() != 0 {
@@ -7579,10 +7579,95 @@ impl PokemonGame {
         });
         snapshot["dark_cave"] = serde_json::json!(self.overworld.dark_cave.is_dark());
         snapshot["strength_active"] = serde_json::json!(self.overworld.strength_active);
+        snapshot["repel_steps"] = serde_json::json!(self.overworld.state.repel_steps);
         if self.state.screen == GameScreen::PartyScreen {
             if let Some(menu) = snapshot.get_mut("field_menu").and_then(|v| v.as_object_mut()) {
-                menu.insert("notice".into(), serde_json::json!(self.party_screen.item_use_notice()));
+                let is_move_notice =
+                    menu.get("phase").and_then(|v| v.as_str()) == Some("MoveChoiceNotice");
+                let notice = if is_move_notice {
+                    self.party_screen.move_choice_notice()
+                } else {
+                    self.party_screen
+                        .item_use_notice()
+                        .or_else(|| self.party_screen.move_choice_notice())
+                };
+                menu.insert("notice".into(), serde_json::json!(notice));
             }
+        } else if snapshot["field_menu"].is_null() {
+            snapshot["field_menu"] = match &self.state.screen {
+                GameScreen::Pokedex => serde_json::json!({
+                    "kind": "pokedex",
+                    "mode": format!("{:?}", self.pokedex_screen.mode()),
+                    "cursor": self.pokedex_screen.cursor(),
+                    "scroll": self.pokedex_screen.scroll_offset(),
+                    "max_seen": self.pokedex_screen.max_seen(),
+                    "side_menu_cursor": self.pokedex_screen.side_menu_cursor(),
+                    "entry_page": self.pokedex_screen.entry_page(),
+                    "species": format!("{:?}", self.pokedex_screen.cursor_species()),
+                    "is_owned": self.pokedex_screen.is_owned(self.pokedex_screen.cursor()),
+                }),
+                GameScreen::SaveMenu => serde_json::json!({
+                    "kind": "save",
+                    "phase": format!("{:?}", self.save_menu.phase),
+                    "cursor": format!("{:?}", self.save_menu.cursor),
+                    "has_previous_save": self.save_menu.has_previous_save,
+                    "is_different_player": self.save_menu.is_different_player,
+                }),
+                GameScreen::FilterBag => self
+                    .elevator_screen
+                    .as_ref()
+                    .map(|lift| {
+                        serde_json::json!({
+                            "kind": "filter_bag",
+                            "cursor": lift.selected_index(),
+                            "items": lift.floors(),
+                        })
+                    })
+                    .unwrap_or(serde_json::Value::Null),
+                GameScreen::Shop(mart) => serde_json::json!({
+                    "kind": "shop",
+                    "phase": format!("{:?}", mart.phase),
+                    "display_phase": format!("{:?}", mart.display_phase()),
+                }),
+                GameScreen::TrainerCard => serde_json::json!({
+                    "kind": "trainer_card",
+                    "badges": self.save_data.game_data.obtained_badges,
+                }),
+                _ => serde_json::Value::Null,
+            };
+        }
+        if let (Some(bs), Some(live_obj)) = (
+            self.battle.battle_state.as_ref(),
+            snapshot.get_mut("battle_live").and_then(|v| v.as_object_mut()),
+        ) {
+            live_obj.insert(
+                "player_has_substitute".into(),
+                serde_json::json!(bs.player.has_status2(pokered_core::battle::state::status2::HAS_SUBSTITUTE_UP)),
+            );
+            live_obj.insert(
+                "enemy_has_substitute".into(),
+                serde_json::json!(bs.enemy.has_status2(pokered_core::battle::state::status2::HAS_SUBSTITUTE_UP)),
+            );
+            live_obj.insert("player_substitute_hp".into(), serde_json::json!(bs.player.substitute_hp));
+            live_obj.insert("enemy_substitute_hp".into(), serde_json::json!(bs.enemy.substitute_hp));
+            live_obj.insert(
+                "player_transformed".into(),
+                serde_json::json!(bs.player.has_status3(pokered_core::battle::state::status3::TRANSFORMED)),
+            );
+            live_obj.insert(
+                "enemy_transformed".into(),
+                serde_json::json!(bs.enemy.has_status3(pokered_core::battle::state::status3::TRANSFORMED)),
+            );
+            live_obj.insert(
+                "player_recharging".into(),
+                serde_json::json!(bs.player.has_status2(pokered_core::battle::state::status2::NEEDS_TO_RECHARGE)),
+            );
+            live_obj.insert("player_attack_stage".into(), serde_json::json!(bs.player.stat_stages.attack));
+            live_obj.insert(
+                "player_moves".into(),
+                serde_json::json!(bs.player.active_mon().moves.iter().map(|m| format!("{m:?}")).collect::<Vec<_>>()),
+            );
+            live_obj.insert("player_pp".into(), serde_json::json!(bs.player.active_mon().pp));
         }
         snapshot["last_blackout_map"] = serde_json::json!(
             pokered_data::maps::MapId::from_u8(self.save_data.game_data.last_blackout_map)
@@ -7835,6 +7920,26 @@ impl PokemonGame {
             || condition.starts_with("script_effect=")
             || condition.starts_with("pc_phase=")
             || condition.starts_with("evolution_phase=")
+    }
+
+    #[cfg(feature = "debug-server")]
+    fn parse_debug_button_mask(spec: &str) -> Result<u8, String> {
+        let mut tmp = InputState::new();
+        for part in spec.split('+') {
+            let gb_button = match part.trim().to_lowercase().as_str() {
+                "a" => GbButton::A,
+                "b" => GbButton::B,
+                "start" => GbButton::Start,
+                "select" => GbButton::Select,
+                "up" => GbButton::Up,
+                "down" => GbButton::Down,
+                "left" => GbButton::Left,
+                "right" => GbButton::Right,
+                other => return Err(format!("unknown button: '{}'", other)),
+            };
+            tmp.press(gb_button);
+        }
+        Ok(tmp.raw_current())
     }
 
     #[cfg(feature = "debug-server")]
@@ -8213,19 +8318,9 @@ impl PokemonGame {
             }) => {
                 let parsed = buttons
                     .iter()
-                    .map(|button| match button.as_deref().map(str::to_lowercase) {
-                        None => Ok(None),
-                        Some(button) => match button.as_str() {
-                            "a" => Ok(Some(GbButton::A)),
-                            "b" => Ok(Some(GbButton::B)),
-                            "start" => Ok(Some(GbButton::Start)),
-                            "select" => Ok(Some(GbButton::Select)),
-                            "up" => Ok(Some(GbButton::Up)),
-                            "down" => Ok(Some(GbButton::Down)),
-                            "left" => Ok(Some(GbButton::Left)),
-                            "right" => Ok(Some(GbButton::Right)),
-                            _ => Err(format!("unknown button: '{}'", button)),
-                        },
+                    .map(|button| match button.as_deref() {
+                        None => Ok(0u8),
+                        Some(spec) => Self::parse_debug_button_mask(spec),
                     })
                     .collect::<Result<Vec<_>, _>>();
                 match parsed {
@@ -8249,7 +8344,7 @@ impl PokemonGame {
                         let padding = start_frame.saturating_sub(queue_start_frame) as usize;
                         let frames = parsed.len() as u64;
                         self.pending_debug_inputs
-                            .extend(std::iter::repeat_n(None, padding));
+                            .extend(std::iter::repeat_n(0u8, padding));
                         self.pending_debug_inputs.extend(parsed);
                         if advance {
                             let input = InputState::new();
@@ -8288,10 +8383,17 @@ impl PokemonGame {
                             "experience": p.total_exp,
                             "current_hp": p.hp,
                             "max_hp": p.max_hp,
+                            "attack": p.attack,
+                            "defense": p.defense,
+                            "speed": p.speed,
+                            "special": p.special,
                             "status": format!("{:?}", p.status),
                             "ot_id": p.ot_id,
                             "is_traded": p.is_traded,
                             "moves": p.moves.iter().map(|m| format!("{:?}", m)).collect::<Vec<_>>(),
+                            "pp": p.pp,
+                            "pp_ups": p.pp_ups,
+                            "stat_exp": p.stat_exp,
                         })
                     })
                     .collect();
@@ -8419,39 +8521,23 @@ impl PokemonGame {
                 }
             }
             DebugCommand::Core(CoreDebugCommand::Press { ref button }) => {
-                let gb_button = match button.to_lowercase().as_str() {
-                    "a" => GbButton::A,
-                    "b" => GbButton::B,
-                    "start" => GbButton::Start,
-                    "select" => GbButton::Select,
-                    "up" => GbButton::Up,
-                    "down" => GbButton::Down,
-                    "left" => GbButton::Left,
-                    "right" => GbButton::Right,
-                    _ => {
-                        return DebugResponse::err(format!("unknown button: '{}'", button));
+                match Self::parse_debug_button_mask(button) {
+                    Ok(mask) => {
+                        self.pending_debug_inputs.push(mask);
+                        DebugResponse::ok()
                     }
-                };
-                self.pending_debug_inputs.push(Some(gb_button));
-                DebugResponse::ok()
+                    Err(e) => DebugResponse::err(e),
+                }
             }
             DebugCommand::Core(CoreDebugCommand::PressSequence { ref buttons }) => {
+                let mut masks = Vec::with_capacity(buttons.len());
                 for b in buttons {
-                    let gb_button = match b.to_lowercase().as_str() {
-                        "a" => GbButton::A,
-                        "b" => GbButton::B,
-                        "start" => GbButton::Start,
-                        "select" => GbButton::Select,
-                        "up" => GbButton::Up,
-                        "down" => GbButton::Down,
-                        "left" => GbButton::Left,
-                        "right" => GbButton::Right,
-                        _ => {
-                            return DebugResponse::err(format!("unknown button: '{}'", b));
-                        }
-                    };
-                    self.pending_debug_inputs.push(Some(gb_button));
+                    match Self::parse_debug_button_mask(b) {
+                        Ok(mask) => masks.push(mask),
+                        Err(e) => return DebugResponse::err(e),
+                    }
                 }
+                self.pending_debug_inputs.extend(masks);
                 DebugResponse::ok()
             }
             DebugCommand::Core(CoreDebugCommand::RunFrames { count }) => {
@@ -14398,7 +14484,7 @@ mod failure_fixture_tests {
         game.overworld.state.player.y = 3;
         game.overworld.last_map = Some(MapId::VermilionCity);
         game.overworld.set_flag_live("EVENT_BEAT_BROCK", true);
-        game.pending_debug_inputs = vec![Some(GbButton::A), None];
+        game.pending_debug_inputs = vec![1, 0];
         game.pending_debug_frames = 7;
         let path = std::env::temp_dir().join(format!("pokered-fixture-readonly-{}.sav", std::process::id()));
         let owned_sram = b"checkpoint must remain byte-for-byte unchanged";
@@ -14426,7 +14512,7 @@ mod failure_fixture_tests {
         assert_eq!(serde_json::to_value(BattleSnapshot::capture(&game.battle)).unwrap(), before_battle);
         assert_eq!(game.debug_state_snapshot(), before_state);
         assert_eq!(game.frame_count, 12345);
-        assert_eq!(game.pending_debug_inputs, vec![Some(GbButton::A), None]);
+        assert_eq!(game.pending_debug_inputs, vec![1, 0]);
         assert_eq!(game.pending_debug_frames, 7);
         assert_eq!(std::fs::read(&path).unwrap(), owned_sram);
         std::fs::remove_file(path).unwrap();

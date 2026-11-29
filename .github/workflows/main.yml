@@ -316,8 +316,22 @@ jobs:
     if: ${{ needs.detect-changes.outputs.e2e-regression == 'true' }}
     permissions:
       contents: read
-    name: Thematic & BDD E2E Regressions
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - shard: core-bdd-and-s01-s18
+            run_unit_and_bdd: "true"
+            scenarios: "s01,s02,s03,s04,s05,s06,s07,s08,s09,s10,s11,s17,s18"
+          - shard: sidequests-s12-s16
+            run_unit_and_bdd: "false"
+            scenarios: "s12,s13,s14,s15,s16"
+          - shard: thematic-s19-s29
+            run_unit_and_bdd: "false"
+            scenarios: "s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29"
+    name: E2E Regressions (${{ matrix.shard }})
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -325,6 +339,7 @@ jobs:
           fetch-depth: 0
 
       - name: Verify .scene English text byte-for-byte
+        if: matrix.run_unit_and_bdd == 'true'
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASE="${{ github.event.pull_request.base.sha }}"
@@ -336,6 +351,7 @@ jobs:
           python3 scripts/verify_scene_translations.py --base "$BASE"
 
       - name: Run Python driver & visual-check unit tests
+        if: matrix.run_unit_and_bdd == 'true'
         run: |
           export TMPDIR="$RUNNER_TEMP/py-tmp"
           mkdir -p "$TMPDIR"
@@ -384,32 +400,37 @@ jobs:
         with:
           key: e2e-debug-server
 
-      - name: Build debug-server binary & run visual cache regressions
+      - name: Build debug-server binary
+        run: cargo build --bin pokered-app --features debug-server
+
+      - name: Run debug-server & RenderSession visual cache regressions
+        if: matrix.run_unit_and_bdd == 'true'
         run: |
           export TMPDIR="$RUNNER_TEMP/test-tmp"
           mkdir -p "$TMPDIR"
           cargo test -p pokered-debug-server
-          cargo build --bin pokered-app --features debug-server
           cargo test -p pokered-app --features debug-server \
             --test visual_verify_pc_and_overflow \
             --test visual_verify_zh_pinyin_flow \
             --test visual_verify_evolution_and_safari \
             --test visual_verify_dark_flash_and_fishing \
-            --test visual_verify_overworld_hms
+            --test visual_verify_overworld_hms \
+            --test visual_verify_remaining_subsystems
 
       - name: Run BDD acceptance specs
+        if: matrix.run_unit_and_bdd == 'true'
         timeout-minutes: 15
         run: |
           export TMPDIR="$RUNNER_TEMP/test-tmp"
           mkdir -p "$TMPDIR"
           python3 scripts/bdd.py
 
-      - name: Run seeded & thematic E2E scenarios
-        timeout-minutes: 25
+      - name: Run E2E scenarios (${{ matrix.shard }})
+        timeout-minutes: 30
         run: |
           export TMPDIR="$RUNNER_TEMP/test-tmp"
           mkdir -p "$TMPDIR"
-          python3 scripts/scenarios.py --skip s12,s13,s14,s15,s16
+          python3 scripts/scenarios.py --only "${{ matrix.scenarios }}"
 
   coverage:
     permissions:

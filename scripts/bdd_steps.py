@@ -187,6 +187,11 @@ def _(ctx, slot, hp):
     ctx.builder.data["party"][int(slot)]["hp"] = int(hp)
 
 
+@given(r"party slot (?P<slot>\d+) is poisoned")
+def _(ctx, slot):
+    ctx.builder.data["party"][int(slot)]["status"] = "Poison"
+
+
 @given(r"the save has last blackout map (?P<map_name>[A-Za-z0-9]+)")
 def _(ctx, map_name):
     ctx.builder.last_blackout_map(map_name)
@@ -660,6 +665,109 @@ def _(ctx):
 @then(r"the engine refuses the command")
 def _(ctx):
     assert ctx.memory.get("last_cmd_ok") is False, ctx.memory
+
+
+# ── Shop, Bag items, Battle quirks, Hazards & Soft-Reset steps (s25-s29) ──
+@when(r"the player buys (?P<qty>\d+) (?P<item>[A-Za-z_ ]+) at stock slot (?P<slot>\d+) from the clerk")
+def _(ctx, qty, item, slot):
+    from playthrough_late import buy
+    g = ctx.g()
+    g.face("left")
+    g.tap("a", 16)
+    buy(g, _to_debug(item), stock_index=int(slot), quantity=int(qty))
+
+
+@when(r"the player sells (?P<item>[A-Za-z_ ]+) to the clerk")
+def _(ctx, item):
+    from playthrough_late import sell
+    g = ctx.g()
+    g.face("left")
+    g.tap("a", 16)
+    sell(g, _to_debug(item))
+
+
+@when(r"the player uses bag item (?P<item>[A-Za-z_ ]+) on the field")
+def _(ctx, item):
+    from thematic_regressions_extra import _close_bag_and_start, _open_bag_to_item
+    g = ctx.g()
+    dbg = _to_debug(item)
+    _open_bag_to_item(g, dbg)
+    g.tap("a", 8)
+    g.tap("a", 16)
+    if dbg == "EscapeRope":
+        g.step(50)
+        g.wait("control_ready", 600)
+    else:
+        for _ in range(15):
+            if g.st()["field_menu"]["phase"] == "Browsing":
+                break
+            g.tap("a", 10)
+        _close_bag_and_start(g)
+
+
+@then(r"Repel steps remaining is (?P<steps>\d+)")
+def _(ctx, steps):
+    got = ctx.g().st()["repel_steps"]
+    assert got == int(steps), (got, steps)
+
+
+@when(r"the player uses battle move slot (?P<slot>\d+)")
+def _(ctx, slot):
+    from thematic_regressions_extra import _battle_use_move, _battle_wait_player_menu_or_end
+    g = ctx.g()
+    _battle_wait_player_menu_or_end(g)
+    st, _ = _battle_use_move(g, int(slot))
+    ctx.memory["last_battle_state"] = st
+
+
+@then(r"the player has an active Substitute doll")
+def _(ctx):
+    live = ctx.g().st()["battle_live"]
+    assert live["player_has_substitute"] is True and live["player_substitute_hp"] > 0, live
+
+
+@then(r"the player is transformed with 5 PP per copied move")
+def _(ctx):
+    live = ctx.g().st()["battle_live"]
+    assert live["player_transformed"] is True, live
+    for idx, mv in enumerate(live["player_moves"]):
+        if mv != "None":
+            assert 0 < live["player_pp"][idx] <= 5, live
+
+
+@then(r"party slot (?P<slot>\d+) knows only (?P<move_name>[A-Za-z]+)")
+def _(ctx, slot, move_name):
+    party = ctx.g().d.cmd(cmd="get_party")["data"]
+    assert party[int(slot)]["moves"] == [move_name, "None", "None", "None"], party[int(slot)]
+
+
+@when(r"the player walks (?P<steps>\d+) poison steps until blackout")
+def _(ctx, steps):
+    g = ctx.g()
+    for i in range(int(steps)):
+        d = "right" if i % 2 == 0 else "left"
+        g.d.cmd(cmd="press_timeline", buttons=[d] * 6, advance=True)
+        g.step(20)
+        if g.st().get("dialogue_state") or g.st().get("field_poison"):
+            break
+    for _ in range(60):
+        st = g.st()
+        if not st.get("dialogue_state") and not st.get("field_poison") and st.get("warp_fade") == "Idle":
+            break
+        g.tap("a", 12)
+
+
+@when(r"the player holds A\+B\+Start\+Select to soft reset")
+def _(ctx):
+    g = ctx.g()
+    r = g.d.cmd(cmd="press_timeline", buttons=["a+b+start+select"] * 20, advance=True)
+    assert r["ok"], r
+    g.step(10)
+
+
+@when(r"the player resumes CONTINUE after soft reset")
+def _(ctx):
+    resume_reentry(ctx.g())
 
 
 # Semantic assertions (TypeSafe System One, scripts/openpokered/semantics.py)

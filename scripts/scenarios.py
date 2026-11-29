@@ -553,6 +553,41 @@ def s24_overworld_hms_and_guards():
     s24_overworld_hms_and_guards()
 
 
+@scenario("s25-shop-vending-and-bag-items",
+          "Poké Mart buy/sell/guards + Bag Toss/Key-Item guards + Vending/FilterBag TM13 + Saffron guard + HM-delete/Vitamin/PP-Up/Ether/Repel/EscapeRope/PokéDoll")
+def s25_shop_vending_and_bag_items():
+    from thematic_regressions_extra import s25_shop_vending_and_bag_items
+    s25_shop_vending_and_bag_items()
+
+
+@scenario("s26-gen1-battle-mechanics",
+          "Substitute doll visual swap/absorb/break + Ditto Transform sprite/5-PP/revert + X Attack + PokéFlute wake + Hyper Beam KO bypass vs recharge + 0-PP Struggle")
+def s26_gen1_battle_mechanics():
+    from thematic_regressions_extra import s26_gen1_battle_mechanics
+    s26_gen1_battle_mechanics()
+
+
+@scenario("s27-overworld-hazards-mazes-and-screens",
+          "Overworld poison tick -> faint -> money-halving blackout + Spin tiles + Elevator floor menu + Warp pads + Mansion switch + Pokédex List/Entry/Area & TrainerCard visuals")
+def s27_overworld_hazards_mazes_and_screens():
+    from thematic_regressions_extra import s27_overworld_hazards_mazes_and_screens
+    s27_overworld_hazards_mazes_and_screens()
+
+
+@scenario("s28-link-cable-trade-and-battle",
+          "Dual-process TCP Link Cable: Receptionist -> TradeCenter Kadabra<->Machoke exchange + trade evolution (Machamp/Alakazam) + CONTINUE + Colosseum battle")
+def s28_link_cable_trade_and_battle():
+    from thematic_regressions_extra import s28_link_cable_trade_and_battle
+    s28_link_cable_trade_and_battle()
+
+
+@scenario("s29-save-guards-and-soft-reset",
+          "SaveMenu different-player ConfirmOverwrite (NO preserves bytes vs YES overwrites + CONTINUE) + corrupted Bank-1 checksum rejection + A+B+Start+Select soft reset")
+def s29_save_guards_and_soft_reset():
+    from thematic_regressions_extra import s29_save_guards_and_soft_reset
+    s29_save_guards_and_soft_reset()
+
+
 # ── runner ──────────────────────────────────────────────────────────────
 def main():
     ap = argparse.ArgumentParser()
