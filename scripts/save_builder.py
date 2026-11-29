@@ -481,6 +481,27 @@ class SaveBuilder:
         return self
 
     # ── world state ──
+    def player_name(self, name):
+        """Encode ASCII uppercase name ('RED', 'BLUE', ...) into SaveData.player_name."""
+        encoded = []
+        for ch in name[:10]:
+            if "A" <= ch <= "Z":
+                encoded.append(0x80 + ord(ch) - ord("A"))
+            elif "a" <= ch <= "z":
+                encoded.append(0xA0 + ord(ch) - ord("a"))
+            elif "0" <= ch <= "9":
+                encoded.append(0xF6 + ord(ch) - ord("0"))
+            else:
+                raise ValueError(f"unsupported char {ch!r} in player_name")
+        encoded.append(0x50)
+        encoded.extend([0x00] * (11 - len(encoded)))
+        self.data["player_name"] = encoded
+        return self
+
+    def player_id(self, pid):
+        self.data["game_data"]["player_id"] = int(pid) & 0xFFFF
+        return self
+
     def money(self, amount):
         self.data["game_data"]["player_money"] = amount
         return self
