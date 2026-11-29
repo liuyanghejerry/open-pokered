@@ -394,7 +394,8 @@ jobs:
             --test visual_verify_pc_and_overflow \
             --test visual_verify_zh_pinyin_flow \
             --test visual_verify_evolution_and_safari \
-            --test visual_verify_dark_flash_and_fishing
+            --test visual_verify_dark_flash_and_fishing \
+            --test visual_verify_overworld_hms
 
       - name: Run BDD acceptance specs
         timeout-minutes: 15

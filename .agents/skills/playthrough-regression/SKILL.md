@@ -119,6 +119,7 @@ python3 scripts/scenarios.py --skip s05      # all but the RNG-heavy one
 | s21-fishing-flash-field-items-moves | `OldRod` fishing anim & `Magikarp` Lv5 bite, `Exp. All` bench EXP, field `Softboiled`, `Itemfinder` (`Nope!` / `Yes!` / post-pickup `Nope!`), `Teleport`, `RockTunnel1F` dark cave → `HM05 Flash` luminance brightening + `Dig` escape |
 | s22-blackout-money-and-hof-rematch | Non-zero money whiteout halving (`5432 -> 2716`) to `last_blackout_map`, plus Champion rematch → 2nd Hall of Fame & credits autosave → separate-process `CONTINUE` → `#MON LEAGUE` PC multi-team viewer visual diff |
 | s23-slots-and-obedience | Game Corner slot machine bet/spin/3-reel stop & coin balance settlement (with reel visual diffs) + 0-badge traded Lv100 disobedience vs Earth Badge full obedience |
+| s24-overworld-hms-and-guards | `HM01 Cut` (`CutTree` + `CutGrass` visual diffs), `HM02 Fly` (`TownMap` picker visual diff & arrival), `HM03 Surf` (shore mount, water visual diff, menu dismount `try_stop_surfing`, Seafoam fast-current guard), `HM04 Strength` (boulder slide, hole drop, map-change reset), and 0-badge / indoor / outdoor / low-HP field-move guards |
 
 Engine quirks the scenarios encode (same contract as the milestone
 comments — don't weaken them without an engine change):

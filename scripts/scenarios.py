@@ -546,6 +546,13 @@ def s23_slots_and_obedience():
     s23_slots_and_obedience()
 
 
+@scenario("s24-overworld-hms-and-guards",
+          "Cut (tree + tall grass) + Fly TownMap + Surf (mount/menu-dismount/fast-current) + Strength (slide/hole/map-reset) + badge/terrain/HP guards")
+def s24_overworld_hms_and_guards():
+    from thematic_regressions import s24_overworld_hms_and_guards
+    s24_overworld_hms_and_guards()
+
+
 # ── runner ──────────────────────────────────────────────────────────────
 def main():
     ap = argparse.ArgumentParser()
