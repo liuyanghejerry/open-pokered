@@ -78,6 +78,34 @@ game_scene RedsHouse2F {
 }
 
 #[test]
+fn native_reset_wait_keeps_vblank_tile_animations_running() {
+    for screen in [GameScreen::Overworld, GameScreen::StartMenu] {
+        let mut game = game();
+        game.state.screen = screen.clone();
+        game.overworld = OverworldScreen::new(MapId::ViridianCity, None, PokemonRedData);
+        game.overworld.tile_anim.set_counter1(18);
+        let mut expected = game.overworld.tile_anim;
+        let position = (game.overworld.state.player.x, game.overworld.state.player.y);
+        let mut input = InputState::new();
+        for _ in 0..8 {
+            expected.tick();
+            input.begin_frame();
+            input.set_from_bitmask(0x0f);
+            game.update(&input);
+        }
+        assert_eq!(game.state.screen, screen, "the caller must remain suspended");
+        assert_eq!((game.overworld.state.player.x, game.overworld.state.player.y), position);
+        assert_eq!(
+            game.overworld.tile_anim.counters(),
+            expected.counters(),
+            "DelayFrame does not disable UpdateMovingBgTiles in VBlank"
+        );
+        assert_eq!(game.overworld.tile_anim.water_shift(), expected.water_shift());
+        assert_eq!(game.overworld.tile_anim.flower_frame(), expected.flower_frame());
+    }
+}
+
+#[test]
 fn platform_request_is_sticky_and_freezes_the_old_session_without_saving() {
     let mut game = game();
     game.state.screen = GameScreen::Overworld;

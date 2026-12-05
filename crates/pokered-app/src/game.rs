@@ -811,6 +811,9 @@ pub struct PokemonGame {
     /// Init seeds hSoftReset=16; only raw PAD_BUTTONS polls decrement it.
     /// A non-combo poll leaves the remaining count intact.
     soft_reset_counter: SoftResetCounter,
+    /// TrySoftReset does not update hJoyLast. Preserve the native caller's
+    /// previous buttons until its first ordinary poll after the combo.
+    native_reset_input_previous: Option<u8>,
     /// The platform must abandon this RAM session before any deferred work.
     #[cfg(any(target_os = "none", test))]
     platform_reset_requested: bool,
@@ -1489,6 +1492,7 @@ impl PokemonGame {
             #[cfg(all(feature = "desktop", not(target_arch = "wasm32"), not(target_os = "none")))]
             video_recorder: None,
             soft_reset_counter: SoftResetCounter::new(),
+            native_reset_input_previous: None,
             #[cfg(any(target_os = "none", test))]
             platform_reset_requested: false,
             ow_ran_last_frame: false,
@@ -1660,6 +1664,7 @@ impl PokemonGame {
             debug_input: InputState::new(),
             startup_warp: None,
             soft_reset_counter: SoftResetCounter::new(),
+            native_reset_input_previous: None,
             #[cfg(any(target_os = "none", test))]
             platform_reset_requested: false,
             ow_ran_last_frame: false,
@@ -1802,6 +1807,7 @@ impl PokemonGame {
             video_recorder: None,
             startup_warp: None,
             soft_reset_counter: SoftResetCounter::new(),
+            native_reset_input_previous: None,
             #[cfg(any(target_os = "none", test))]
             platform_reset_requested: false,
             ow_ran_last_frame: false,
@@ -3104,6 +3110,7 @@ impl PokemonGame {
     /// TrySoftReset completed: hosted callers reload their saved session;
     /// bare-metal callers request a ROM restart before deferred game work.
     fn soft_reset(&mut self) {
+        self.native_reset_input_previous = None;
         #[cfg(target_os = "none")]
         self.request_platform_soft_reset();
         #[cfg(not(target_os = "none"))]
@@ -3737,19 +3744,55 @@ impl PokemonGame {
         self.pending_debug_frames > 0 || !self.pending_debug_inputs.is_empty()
     }
 
+    /// Only the exact combo enters this uncommon native Joypad wait.
+    #[cold]
+    #[inline(never)]
+    fn update_native_reset_wait(&mut self, input: &InputState) {
+        self.native_reset_input_previous.get_or_insert(input.raw_previous());
+        if self.soft_reset_counter.poll(input.raw_current()) {
+            self.soft_reset();
+            return;
+        }
+        // These native screens normally tick UpdateMovingBgTiles below.
+        // Suspending their foreground must leave VBlank animation active.
+        if self.field_flash.is_none()
+            && matches!(self.state.screen, GameScreen::Overworld | GameScreen::StartMenu)
+        {
+            self.overworld.tile_anim.tick();
+        }
+        self.tick_native_clock();
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn resume_native_joypad(previous: u8, current: u8) -> InputState {
+        let mut input = InputState::new();
+        input.set_from_bitmask(previous);
+        input.begin_frame();
+        input.set_from_bitmask(current);
+        input
+    }
+
     /// The source IRQ owns clock/input work while attached. Keep that handoff
     /// separate from the large screen dispatch, including its ordinary path.
     #[inline(always)]
     fn update_native_clock(&mut self, input: &InputState) -> bool {
-        if !self.field_irq_owns_clock() && self.soft_reset_counter.poll(input.raw_current()) {
-            self.soft_reset();
+        if soft_reset_combo_held(input) && !self.field_irq_owns_clock() {
+            // DelayFrame still runs clock/audio, but Joypad has not returned
+            // to its caller: none of the combo's buttons may reach the UI.
+            self.update_native_reset_wait(input);
             return true;
         }
+        self.tick_native_clock();
+        false
+    }
+
+    #[inline(always)]
+    fn tick_native_clock(&mut self) {
         if self.field_flash.is_none() {
             if self.game_timer_active() { self.save_data.game_data.play_time.tick(); }
             if let Some(ref audio) = self.audio { audio.update_frame(); }
         }
-        false
     }
 
     fn update_inner(&mut self, input: &InputState) {
@@ -3844,6 +3887,13 @@ impl PokemonGame {
         // This adapter supplies one poll per Game update, not a model of
         // every original foreground owner's polling cadence.
         if self.update_native_clock(input) { return; }
+        let input = if let Some(previous) = self.native_reset_input_previous {
+            self.native_reset_input_previous = None;
+            _modified_input = Self::resume_native_joypad(previous, input.raw_current());
+            &_modified_input
+        } else {
+            input
+        };
 
         if self.black_screen_frames > 0 {
             self.black_screen_frames -= 1;

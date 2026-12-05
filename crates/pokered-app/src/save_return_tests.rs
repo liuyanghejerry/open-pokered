@@ -68,6 +68,67 @@ fn fixture() -> (PokemonGame, InputState, std::path::PathBuf) {
 }
 
 #[test]
+fn short_soft_reset_combo_does_not_cancel_the_save_prompt() {
+    run(|| {
+        let (mut game, mut input, path) = fixture();
+        let choice = game.save_menu.cursor;
+        let clock = game.save_data.game_data.play_time.frames;
+        // _Joypad stays inside TrySoftReset while all four buttons are
+        // held. Releasing before sixteen waits must not submit its B bit
+        // as an ordinary cancel to the caller's Yes/No menu.
+        for _ in 0..8 { frame(&mut game, &mut input, 0x0f); }
+        assert_eq!(
+            (game.save_data.game_data.play_time.frames + 60 - clock) % 60,
+            8,
+            "TrySoftReset blocks the caller, not the play timer"
+        );
+        for _ in 0..240 { frame(&mut game, &mut input, 0); }
+        assert_eq!(game.state.screen, GameScreen::SaveMenu);
+        assert!(game.field_flash.is_none());
+        assert_eq!(game.save_menu.cursor, choice);
+        assert!(!path.exists());
+    });
+}
+
+#[test]
+fn releasing_a_short_reset_combo_to_a_confirms_the_save_prompt() {
+    run(|| {
+        let (mut game, mut input, path) = fixture();
+        for _ in 0..8 { frame(&mut game, &mut input, 0x0f); }
+        // The original compares A with the neutral hJoyLast from before
+        // TrySoftReset, not with the preceding physical four-button frame.
+        for _ in 0..1000 {
+            frame(&mut game, &mut input, A);
+            if path.exists() { break; }
+        }
+        assert!(path.exists(), "remaining A must confirm YES");
+        for _ in 0..240 { frame(&mut game, &mut input, 0); }
+        assert_eq!(game.state.screen, GameScreen::Overworld);
+        std::fs::remove_file(path).unwrap();
+    });
+}
+
+#[test]
+fn a_held_before_the_reset_combo_does_not_become_a_new_save_confirmation() {
+    run(|| {
+        let (mut game, mut input, path) = fixture();
+        // Model entry with A already held, as when opening this prompt.
+        input.set_from_bitmask(A);
+        for _ in 0..8 { frame(&mut game, &mut input, A); }
+        for _ in 0..8 { frame(&mut game, &mut input, 0x0f); }
+        for _ in 0..240 { frame(&mut game, &mut input, A); }
+        assert_eq!(game.state.screen, GameScreen::SaveMenu);
+        assert_eq!(game.save_menu.phase, SavePhase::AskSave);
+        assert!(game.field_flash.is_none());
+        assert!(!path.exists());
+        // A later release and fresh press must still work.
+        frame(&mut game, &mut input, 0);
+        frame(&mut game, &mut input, A);
+        assert!(matches!(game.save_menu.phase, SavePhase::Saving { .. }));
+    });
+}
+
+#[test]
 fn save_cancel_keeps_choice_delay_and_does_not_write_or_return_to_start() {
     run(|| {
         let (mut game, mut input, path) = fixture();
